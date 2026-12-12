@@ -460,17 +460,36 @@ async function drawMap() {
   cv.addEventListener('gesturechange', e => { e.preventDefault(); st.zoom = st.zoomTo = clampZ(g0 * e.scale); });
 }
 
-// Places I've lived, newest first. Leave `to` empty ('') for where you live now.
-const homes = [];
+// Places I've lived, newest first. Dates are 'YYYY-MM'; leave `to` empty ('') for where you live now.
+const homes = [
+  { city: 'Needham', region: 'Massachusetts', from: '2026-07', to: '' },
+  { city: 'Richmond', region: 'Virginia', from: '2025-09', to: '2026-07' },
+  { city: 'Denver', region: 'Colorado', from: '2025-07', to: '2025-09' },
+  { city: 'Needham', region: 'Massachusetts', from: '2025-05', to: '2025-07' },
+  { city: 'Syracuse', region: 'New York', from: '2024-08', to: '2025-05' },
+  { city: 'Nashville', region: 'Tennessee', from: '2024-05', to: '2024-08' },
+  { city: 'Syracuse', region: 'New York', from: '2023-07', to: '2024-05' },
+  { city: 'Madrid', region: 'Spain', from: '2023-05', to: '2023-07' },
+  { city: 'Syracuse', region: 'New York', from: '2021-08', to: '2023-05' },
+  { city: 'Needham', region: 'Massachusetts', from: '2020-07', to: '2021-08' },
+  { city: 'Utah', region: 'USA', from: '2019-07', to: '2020-07' },
+  { city: 'Needham', region: 'Massachusetts', from: '2017-01', to: '2019-07' },
+];
 function renderHomes() {
   if (!homes.length) return '<p class="todo">Timeline coming soon.</p>';
-  const yrs = h => { const end = h.to || new Date().getFullYear(); const n = end - h.from; return n < 1 ? '<1 yr' : `${n} yr${n > 1 ? 's' : ''}`; };
-  const cities = new Set(homes.map(h => h.city)).size;
-  return `<div class="stat">${cities} <span style="font-size:16px;font-weight:500;color:var(--muted)">places called home</span></div>
+  const ym = v => { if (!v) { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1]; } const [y, m] = v.split('-').map(Number); return [y, m]; };
+  const fmt = v => { const [y, m] = ym(v); return new Date(y, m - 1).toLocaleString('en', { month: 'short' }) + ' ' + y; };
+  const dur = h => {
+    const [y1, m1] = ym(h.from), [y2, m2] = ym(h.to), n = Math.max(1, (y2 - y1) * 12 + (m2 - m1));
+    const y = Math.floor(n / 12), m = n % 12;
+    return [y && `${y} yr${y > 1 ? 's' : ''}`, m && `${m} mo${m > 1 ? 's' : ''}`].filter(Boolean).join(' ');
+  };
+  const places = new Set(homes.map(h => h.city)).size;
+  return `<div class="stat">${places} <span style="font-size:16px;font-weight:500;color:var(--muted)">places · ${homes.length - 1} moves since ${ym(homes[homes.length - 1].from)[0]}</span></div>
     <div class="tl">${homes.map((h, i) => `
-      <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 90}ms">
+      <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 70}ms">
         <div class="tl-dot"></div>
-        <div class="tl-years">${h.from}${h.to === h.from ? '' : ` – ${h.to || 'Now'}`}<span class="tl-dur">${yrs(h)}</span></div>
+        <div class="tl-years">${fmt(h.from)} – ${h.to ? fmt(h.to) : 'Now'}<span class="tl-dur">${dur(h)}</span></div>
         <div class="tl-card"><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div>
       </div>`).join('')}</div>`;
 }
