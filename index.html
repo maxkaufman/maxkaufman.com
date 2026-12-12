@@ -163,6 +163,18 @@
   .contact small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .contact .arr { position: relative; margin-left: auto; font-size: 18px; color: var(--muted); transition: transform .25s, color .25s; }
   .contact:hover .arr { transform: translate(3px, -3px); color: #fff; }
+  .agg { padding: 16px 16px 10px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); margin-top: 6px; }
+  .agg-h { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-weight: 700; margin-bottom: 12px; }
+  .agg-row { display: grid; grid-template-columns: 128px 1fr 84px; align-items: center; gap: 12px; margin-bottom: 9px;
+    opacity: 0; animation: aggIn .5s var(--d) cubic-bezier(.2,.8,.2,1) forwards; }
+  .agg-name b { display: block; font-size: 14px; } .agg-name span { font-size: 11px; color: var(--muted); }
+  .agg-track { height: 28px; border-radius: 8px; background: rgba(255,255,255,.05); overflow: hidden; }
+  .agg-bar { height: 100%; border-radius: 8px; overflow: hidden; position: relative; transform-origin: left; animation: aggGrow .9s var(--d) cubic-bezier(.2,.8,.2,1) both;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .agg-bar svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .agg-dur { text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @keyframes aggIn { to { opacity: 1; } } @keyframes aggGrow { from { transform: scaleX(0); } }
+  @media (max-width: 520px) { .agg-row { grid-template-columns: 96px 1fr 64px; gap: 8px; } }
   .tl { position: relative; margin: 20px 0 0 6px; padding-left: 28px; }
   .tl::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 10px; width: 2px; border-radius: 2px;
     background: linear-gradient(var(--accent), rgba(124,243,200,.08)); }
@@ -726,12 +738,21 @@ function renderHomes() {
   if (!homes.length) return '<p class="todo">Timeline coming soon.</p>';
   const ym = v => { if (!v) { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1]; } const [y, m] = v.split('-').map(Number); return [y, m]; };
   const fmt = v => { const [y, m] = ym(v); return new Date(y, m - 1).toLocaleString('en', { month: 'short' }) + ' ' + y; };
-  const dur = h => {
-    const [y1, m1] = ym(h.from), [y2, m2] = ym(h.to), n = Math.max(1, (y2 - y1) * 12 + (m2 - m1));
-    const y = Math.floor(n / 12), m = n % 12;
-    return [y && `${y} yr${y > 1 ? 's' : ''}`, m && `${m} mo${m > 1 ? 's' : ''}`].filter(Boolean).join(' ');
-  };
-  return `<div class="tl">${homes.map((h, i) => `
+  const months = h => { const [y1, m1] = ym(h.from), [y2, m2] = ym(h.to); return Math.max(1, (y2 - y1) * 12 + (m2 - m1)); };
+  const fmtM = n => { const y = Math.floor(n / 12), m = n % 12;
+    return [y && `${y} yr${y > 1 ? 's' : ''}`, m && `${m} mo${m > 1 ? 's' : ''}`].filter(Boolean).join(' '); };
+  const dur = h => fmtM(months(h));
+  // Total time per place (stints in the same city added together), longest first
+  const tot = {};
+  for (const h of homes) (tot[h.city] ??= { city: h.city, region: h.region, n: 0, stints: 0 }), tot[h.city].n += months(h), tot[h.city].stints++;
+  const places = Object.values(tot).sort((a, b) => b.n - a.n), max = places[0].n;
+  const agg = `<div class="agg"><div class="agg-h">Time in each place</div>${places.map((p, k) => `
+      <div class="agg-row" style="--d:${k * 60}ms">
+        <div class="agg-name"><b>${p.city}</b><span>${p.region || ''}${p.stints > 1 ? ` · ${p.stints} stints` : ''}</span></div>
+        <div class="agg-track"><div class="agg-bar" style="width:${Math.max(8, Math.sqrt(p.n / max) * 100)}%">${cityScene[p.city] ? `<svg viewBox="0 0 400 110" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${scenes[cityScene[p.city]]('agg' + k)}</svg>` : ''}</div></div>
+        <div class="agg-dur">${fmtM(p.n)}</div>
+      </div>`).join('')}</div>`;
+  return agg + `<div class="tl">${homes.map((h, i) => `
       <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 70}ms">
         <div class="tl-dot"></div>
         <div class="tl-years">${fmt(h.from)} – ${h.to ? fmt(h.to) : 'Now'}<span class="tl-dur">${dur(h)}</span></div>
