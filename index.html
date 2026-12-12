@@ -888,12 +888,12 @@ function renderLifting() {
       <em>${x.bw ? 'bodyweight' : '× ' + x.reps + (x.reps === 1 ? ' rep' : ' reps')} · ${fmtD(x.date)}</em></div>`;
   return `
     <div class="h-src"><span><i style="background:#6f8cff"></i>Hevy · ~${L.workouts} workouts since ${fmtD(L.since + '-01').replace(/ \d+,/, '')}</span></div>
+    ${lHeatmap()}
+    <div class="h-h3">Bench press</div>
     <div class="l-hero">
       <div><small>Bench press · 1-rep max</small><b>${b.pr}<span> lb</span></b><em>${fmtD(b.prDate)} · ${b.sessions} bench sessions logged</em></div>
       <div class="l-miles">${b.milestones.map(([d, w]) => `<span><b>${w}</b>${new Date(d + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>`).join('<i>→</i>')}</div>
     </div>
-    ${lHeatmap()}
-    <div class="h-h3">Bench, month by month</div>
     <svg class="l-chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Bench press progress">${grid}
       <path d="${line} L${xs(ms.length - 1)} ${Ht - 22} L${P} ${Ht - 22}Z" fill="url(#lg)" opacity=".35"/>
       <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a5b"/><stop offset="1" stop-color="#ff8a5b" stop-opacity="0"/></linearGradient></defs>
@@ -903,7 +903,9 @@ function renderLifting() {
     <div class="l-cards">${L.barbell.map(x => card(x)).join('')}</div>
     <div class="h-h3">Dumbbells</div>
     <div class="l-cards">${L.dumbbell.map(x => card(x, true)).join('')}</div>
-    <p class="h-note">Best sets from Hevy. Dumbbell weights are per hand. Upper body only.</p>
+    <div class="h-h3">Cables & machines</div>
+    <div class="l-cards">${(L.cable || []).map(x => card(x)).join('')}</div>
+    <p class="h-note">Best sets from Hevy. Dumbbell weights are per hand; cable and machine weights are the stack. Upper body only.</p>
     <div class="h-tip" id="hTip"></div>`;
 }
 function wireLifting() {
