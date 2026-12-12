@@ -302,8 +302,6 @@ async function drawMap() {
     // Land: unvisited
     ctx.fillStyle = '#3b4f63';
     for (const f of feats) if (!isBeen(f) && f !== st.sel) { ctx.beginPath(); path(f); ctx.fillStyle = f === st.hover ? '#5b7189' : '#3b4f63'; ctx.fill(); }
-    ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(8,20,34,.9)'; ctx.lineWidth = st.zoom > 4 ? 1 : .5; ctx.stroke();
-    ctx.beginPath(); path(stateBorders); ctx.strokeStyle = 'rgba(8,20,34,.6)'; ctx.lineWidth = st.zoom > 3 ? .8 : .35; ctx.stroke();
 
     // Land: visited, glowing
     const lg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
@@ -314,7 +312,19 @@ async function drawMap() {
       ctx.fillStyle = f === st.sel ? (isBeen(f) ? '#eafff6' : '#b9c8d8') : f === st.hover ? '#c4ffe9' : lg; ctx.fill();
     }
     ctx.shadowBlur = 0;
-    if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); }
+
+    // Borders on top of all fills, so neighbouring visited places stay distinct
+    const bw = Math.min(2.2, .5 + Math.log2(1 + st.zoom) * .45);
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(8,20,34,.9)'; ctx.lineWidth = bw; ctx.stroke();
+    ctx.beginPath(); path(stateBorders); ctx.strokeStyle = 'rgba(8,20,34,.7)'; ctx.lineWidth = bw * .8; ctx.stroke();
+    // Visited places: dark inner edge + bright rim
+    for (const f of feats) if (isBeen(f)) {
+      ctx.beginPath(); path(f);
+      ctx.strokeStyle = 'rgba(4,46,34,.95)'; ctx.lineWidth = bw * 1.6; ctx.stroke();
+      ctx.strokeStyle = 'rgba(220,255,240,.85)'; ctx.lineWidth = bw * .55; ctx.stroke();
+    }
+    if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = bw * 1.8; ctx.stroke(); }
 
     // Pins on visited countries (when zoomed out)
     if (st.zoom < 5) {
