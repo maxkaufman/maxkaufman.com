@@ -1307,7 +1307,7 @@ lampLight.position.set(0, 2.9, 0); lamp.add(lampLight);
 
 // ---------------- Treadmill → running / biking / swimming ----------------
 const tread = interactive(new THREE.Group(), 'health', '🏃 Running, biking & swimming');
-tread.position.set(8.1, 0, -2.5); scene.add(tread);
+tread.position.set(8.1, 0, -2.5); tread.scale.setScalar(1.6); scene.add(tread);
 box(1.15, 0.28, 2.7, '#2a2a33', 0, 0.14, 0, tread);                                 // deck
 box(0.86, 0.03, 2.5, '#121216', 0, 0.3, 0.05, tread);                               // belt
 for (const z of [-1.2, 1.3]) cyl(0.07, 0.07, 0.9, '#3a3a44', 0, 0.2, z, tread).rotation.z = Math.PI / 2; // rollers
@@ -1449,7 +1449,7 @@ const focus = {
   projects: { pos: new THREE.Vector3(2.8, 3.4, -2.5), target: new THREE.Vector3(2.9, 3.55, -5.0) },
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
-  health:   { pos: new THREE.Vector3(5.4, 2.7, 0.6), target: new THREE.Vector3(8.1, 1.0, -2.5) },
+  health:   { pos: new THREE.Vector3(4.4, 3.4, 1.6), target: new THREE.Vector3(8.1, 1.4, -2.5) },
   lifting:  { pos: new THREE.Vector3(2.8, 3.9, 2.2), target: new THREE.Vector3(-2.0, 1.3, 5.6) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
