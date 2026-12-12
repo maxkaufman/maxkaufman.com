@@ -80,6 +80,21 @@
   #map path:hover { fill: #fff; }
   .mapbox { border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); padding: 8px; margin: 14px 0; min-height: 120px; }
   .stat { font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
+  .contacts { display: grid; gap: 12px; margin-top: 8px; }
+  .panel a.contact, .contact { position: relative; display: flex; align-items: center; gap: 14px; padding: 15px 16px; border-radius: 16px;
+    text-decoration: none; color: var(--fg); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+    overflow: hidden; transition: transform .25s, border-color .25s, box-shadow .25s; }
+  .contact::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, var(--c1), var(--c2)); opacity: 0; transition: opacity .3s; }
+  .contact:hover { transform: translateY(-3px); border-color: transparent; box-shadow: 0 12px 32px -12px var(--c1); }
+  .contact:hover::before { opacity: .16; }
+  .contact .ic { position: relative; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 6px 18px -6px var(--c1), inset 0 1px 0 rgba(255,255,255,.35); }
+  .contact .ic svg { width: 23px; height: 23px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .contact .ct { position: relative; min-width: 0; }
+  .contact b { display: block; font-size: 16px; letter-spacing: -.01em; }
+  .contact small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact .arr { position: relative; margin-left: auto; font-size: 18px; color: var(--muted); transition: transform .25s, color .25s; }
+  .contact:hover .arr { transform: translate(3px, -3px); color: #fff; }
   .todo { font-size: 12px; color: var(--muted); border-top: 1px dashed rgba(255,255,255,.15); padding-top: 12px; margin-top: 18px; }
   .toast { position: fixed; left: 50%; top: 90px; transform: translateX(-50%) translateY(-10px); background: #fff;
     color: #111; font-weight: 600; padding: 9px 18px; border-radius: 999px; opacity: 0; transition: all .3s;
@@ -457,10 +472,20 @@ const sections = {
     <p class="todo">Each book on the shelf could become a post.</p>` },
   contact: { title: 'Contact', html: `
     <p>Say hi. I read everything.</p>
-    <div class="card"><b>Email</b><span><a href="mailto:maxakaufman@yahoo.com">maxakaufman@yahoo.com</a></span></div>
-    <div class="card"><b>LinkedIn</b><span><a href="https://www.linkedin.com/in/maxwell-a-kaufman/" target="_blank" rel="noopener">in/maxwell-a-kaufman</a></span></div>
-    <div class="card"><b>Instagram</b><span><a href="https://instagram.com/max_kauf" target="_blank" rel="noopener">@max_kauf</a></span></div>
-    <div class="card"><b>GitHub</b><span><a href="https://github.com/maxkaufman" target="_blank" rel="noopener">github.com/maxkaufman</a></span></div>` },
+    <div class="contacts">
+      <a class="contact" href="mailto:maxakaufman@yahoo.com" style="--c1:#7cf3c8;--c2:#1fae7c">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 5.5 8-5.5"/></svg></span>
+        <span class="ct"><b>Email</b><small>maxakaufman@yahoo.com</small></span><span class="arr">↗</span></a>
+      <a class="contact" href="https://www.linkedin.com/in/maxwell-a-kaufman/" target="_blank" rel="noopener" style="--c1:#3b9cff;--c2:#0a56b0">
+        <span class="ic"><svg viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" stroke="none" font-family="system-ui, sans-serif">in</text></svg></span>
+        <span class="ct"><b>LinkedIn</b><small>maxwell-a-kaufman</small></span><span class="arr">↗</span></a>
+      <a class="contact" href="https://instagram.com/max_kauf" target="_blank" rel="noopener" style="--c1:#f77737;--c2:#c13584">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.1" fill="#fff" stroke="none"/></svg></span>
+        <span class="ct"><b>Instagram</b><small>@max_kauf</small></span><span class="arr">↗</span></a>
+      <a class="contact" href="https://github.com/maxkaufman" target="_blank" rel="noopener" style="--c1:#a371f7;--c2:#5a32b0">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span>
+        <span class="ct"><b>GitHub</b><small>maxkaufman</small></span><span class="arr">↗</span></a>
+    </div>` },
 };
 
 // ---------------- Setup ----------------
