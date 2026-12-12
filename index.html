@@ -88,6 +88,23 @@
   .h-bars .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
   .h-bars .val { color: var(--muted); font-variant-numeric: tabular-nums; }
   .h-bars .row:hover { }
+  .l-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 20px; border-radius: 16px; margin-bottom: 6px;
+    background: linear-gradient(135deg, rgba(255,138,91,.22), rgba(111,140,255,.12)); border: 1px solid rgba(255,138,91,.3); }
+  .l-hero small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .l-hero > div > b { display: block; font-size: 54px; line-height: 1; letter-spacing: -.03em; margin: 6px 0; }
+  .l-hero > div > b span { font-size: 20px; color: var(--muted); font-weight: 500; }
+  .l-hero em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .l-miles { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .l-miles span { display: grid; text-align: center; } .l-miles span b { font-size: 17px; color: var(--fg); }
+  .l-miles i { font-style: normal; opacity: .5; }
+  .l-chart { width: 100%; height: auto; display: block; }
+  .l-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .l-card { padding: 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(111,140,255,.14), rgba(111,140,255,.02)); border: 1px solid rgba(111,140,255,.22); }
+  .l-card small { color: var(--muted); font-size: 12px; display: block; }
+  .l-card b { font-size: 24px; display: block; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .l-card b span { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .l-card em { font-style: normal; color: var(--muted); font-size: 11px; }
+  .v-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
   .h-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .h-card { padding: 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(124,243,200,.12), rgba(124,243,200,.02)); border: 1px solid rgba(124,243,200,.18); }
   .h-card small { color: var(--muted); font-size: 12px; display: block; }
@@ -195,6 +212,7 @@
   }
 </style>
 <script src="health-data.js"></script>
+<script src="lift-data.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -207,7 +225,8 @@
   <div class="brand">Max Kaufman<small>welcome to my room — click around</small></div>
   <nav>
     <button data-open="gaming">gaming</button>
-    <button data-open="health">health</button>
+    <button data-open="health">running</button>
+    <button data-open="lifting">lifting</button>
     <button data-open="travel">travel</button>
     <button data-open="lived">lived</button>
     <button data-open="projects">projects</button>
@@ -725,7 +744,9 @@ function renderHomes() {
 }
 
 // ---------------- Health (data from health-data.js, built by tools/build_health.py) ----------------
-const H = window.HEALTH || { acts: [], prs: {}, race: {}, vo2: [], sources: {} };
+const H0 = window.HEALTH || { acts: [], prs: {}, race: {}, vo2: [], sources: {} };
+// Cardio only: lifting lives in its own section (from Hevy)
+const H = { ...H0, acts: H0.acts.filter(a => ['Run', 'Ride', 'Swim'].includes(a[1])) };
 const hSport = { Run: '🏃', Strength: '🏋️', Ride: '🚴', Swim: '🏊', Walk: '🥾', Soccer: '⚽', Yoga: '🧘', Other: '✨' };
 let hYear = 'all';
 const fmtT = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -766,6 +787,29 @@ function hHeatmap(acts) {
     <div class="h-legend">less ${steps.map(c => `<i style="background:${c}"></i>`).join('')} more <span style="margin-left:8px">(minutes per day)</span></div></div>`;
 }
 
+// VO₂ max history (running), always shown in full
+function hVo2() {
+  const v = H.vo2 || []; if (v.length < 2) return '';
+  const W = 640, Ht = 170, P = 30, t0 = +new Date(v[0][0]), t1 = +new Date(v[v.length - 1][0]);
+  const vals = v.map(x => x[1]), lo = Math.floor(Math.min(...vals)) - 1, hi = Math.ceil(Math.max(...vals)) + 1;
+  const xs = d => P + (new Date(d) - t0) / (t1 - t0) * (W - P * 2), ys = y => Ht - 22 - (y - lo) / (hi - lo) * (Ht - 40);
+  const line = v.map((x, i) => `${i ? 'L' : 'M'}${xs(x[0]).toFixed(1)} ${ys(x[1]).toFixed(1)}`).join(' ');
+  const grid = []; for (let y = Math.ceil(lo); y <= hi; y += 1) if (y % 2 === 0) grid.push(`<line x1="${P}" x2="${W - P}" y1="${ys(y)}" y2="${ys(y)}" stroke="rgba(255,255,255,.07)"/><text x="${P - 6}" y="${ys(y) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${y}</text>`);
+  const peak = v.reduce((a, b) => b[1] > a[1] ? b : a), now = v[v.length - 1];
+  const months = []; for (let d = new Date(v[0][0].slice(0, 7) + '-01T12:00'); +d <= t1; d.setMonth(d.getMonth() + 3))
+    if (+d >= t0) months.push(`<text x="${xs(d.toISOString().slice(0, 10))}" y="${Ht - 4}" fill="#a9a3b5" font-size="10" text-anchor="middle">${d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}</text>`);
+  const dots = v.map(x => `<circle cx="${xs(x[0])}" cy="${ys(x[1])}" r="5" fill="transparent" data-tip="${fmtD(x[0])} · VO₂ max ${x[1]}"/>`).join('');
+  return `<div class="h-h3">VO₂ max (running)</div>
+    <div class="v-row"><div class="h-card"><small>Latest</small><b>${now[1]}</b><em>${fmtD(now[0])}</em></div>
+      <div class="h-card"><small>Peak</small><b>${peak[1]}</b><em>${fmtD(peak[0])}</em></div>
+      <div class="h-card"><small>First reading</small><b>${v[0][1]}</b><em>${fmtD(v[0][0])}</em></div></div>
+    <svg class="l-chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="VO2 max history">${grid.join('')}
+      <defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf3c8"/><stop offset="1" stop-color="#7cf3c8" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line} L${xs(now[0])} ${Ht - 22} L${P} ${Ht - 22}Z" fill="url(#vg)" opacity=".3"/>
+      <path d="${line}" fill="none" stroke="#7cf3c8" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="${xs(peak[0])}" cy="${ys(peak[1])}" r="4.5" fill="#fff"/>${dots}${months.join('')}</svg>
+    <p class="h-note" style="margin-top:4px">${v.length} readings from Garmin, each one recalculated after a run.</p>`;
+}
 function renderHealth() {
   const acts = hFiltered();
   const runs = acts.filter(a => a[1] === 'Run');
@@ -779,40 +823,74 @@ function renderHealth() {
   const first = H.acts[0]?.[0], firstG = H.acts.find(a => a[4] === 'G')?.[0];
   const tabs = ['all', ...hYears()].map(y => `<button data-y="${y}" class="${y === hYear ? 'on' : ''}">${y === 'all' ? 'All time' : y}</button>`).join('');
   const pr = Object.entries(H.prs || {}).map(([k, p]) => `<div class="h-card"><small>${k}</small><b>${p.kind === 'time' ? fmtT(p.v) : p.v + ' mi'}</b><em>${fmtD(p.date)}</em></div>`).join('');
-  const race = Object.entries(H.race || {}).map(([k, v]) => `<div class="h-card pred"><small>${k}</small><b>${fmtT(v)}</b><em>Garmin prediction</em></div>`).join('');
-  const vo2 = H.vo2?.length ? H.vo2[H.vo2.length - 1][1] : null;
-  const recent = acts.slice(-8).reverse().map(a => `<div class="h-act"><span class="em">${hSport[a[1]] || '✨'}</span>
-      <span>${a[1]}<br><span class="d">${fmtD(a[0])}</span></span>
-      <span class="n">${a[2] >= 0.1 ? a[2].toFixed(1) + ' mi · ' : ''}${Math.round(a[3])} min</span>
-      <span class="h-badge ${a[4]}">${a[4] === 'G' ? 'GARMIN' : 'STRAVA'}</span></div>`).join('');
   return `
-    <div class="h-src"><span><i style="background:#3aa0e8"></i>Garmin ${H.device ? '· ' + H.device : ''} · ${fmtN(S.garmin || 0)} workouts since ${firstG ? fmtD(firstG).replace(/ \d+,/, '') : '—'}</span>
+    <div class="h-src"><span><i style="background:#3aa0e8"></i>Garmin ${H.device ? '· ' + H.device : ''} · ${fmtN(H.acts.filter(a => a[4] === 'G').length)} runs, rides & swims since ${firstG ? fmtD(firstG).replace(/ \d+,/, '') : '—'}</span>
       ${S.strava ? `<span><i style="background:#fc5200"></i>Strava · ${fmtN(S.strava)} older workouts</span>` : `<span><i style="background:#fc5200"></i>Strava history coming soon</span>`}</div>
     <div class="h-tabs" id="hTabs">${tabs}</div>
     <div class="h-tiles">
-      <div class="h-tile"><b>${fmtN(acts.length)}</b><small>workouts</small></div>
-      <div class="h-tile"><b>${fmtN(runs.reduce((t, a) => t + a[2], 0))}</b><small>miles run</small></div>
-      <div class="h-tile"><b>${fmtN(mins / 60)}</b><small>hours training</small></div>
-      <div class="h-tile"><b>${vo2 ? vo2.toFixed(0) : fmtN(days)}</b><small>${vo2 ? 'VO₂ max (latest)' : 'active days'}</small></div>
+      <div class="h-tile"><b>${fmtN(runs.reduce((t, a) => t + a[2], 0))}</b><small>miles run · ${fmtN(runs.length)} runs</small></div>
+      <div class="h-tile"><b>${fmtN(acts.filter(a => a[1] === 'Ride').reduce((t, a) => t + a[2], 0))}</b><small>miles biked</small></div>
+      <div class="h-tile"><b>${fmtN(acts.filter(a => a[1] === 'Swim').length)}</b><small>swims</small></div>
+      <div class="h-tile"><b>${fmtN(mins / 60)}</b><small>hours of cardio</small></div>
     </div>
     <div class="h-h3">${hYear === 'all' ? 'Last 12 months' : hYear}, day by day</div>
     ${hHeatmap(acts)}
-    <div class="h-h3">Hours by sport</div>
+    <div class="h-h3">Run · bike · swim</div>
     <div class="h-bars">${sports.map(([k, b]) => `<span class="lab">${hSport[k] || ''} ${k}</span>
       <span class="trk" data-tip="${k}: ${b.n} workouts · ${Math.round(b.min / 60)} h${b.mi >= 1 ? ' · ' + fmtN(b.mi) + ' mi' : ''}"><span class="fill" style="width:${b.min / maxMin * 100}%"></span></span>
       <span class="val">${(b.min / 60).toFixed(0)} h · ${b.n}×</span>`).join('')}</div>
     <div class="h-h3">Personal records</div>
     <div class="h-cards">${pr}</div>
-    <div class="h-h3">Race predictions</div>
-    <div class="h-cards">${race}</div>
-    <div class="h-h3">Recent</div>
-    <div class="h-list">${recent}</div>
+    ${hVo2()}
     <p class="h-note">Synced ${fmtD(H.updated)}. Workouts only: no heart rate, sleep, GPS or locations are published.</p>
     <div class="h-tip" id="hTip"></div>`;
 }
 function wireHealth() {
   document.querySelectorAll('#hTabs button').forEach(b => b.onclick = () => {
     hYear = b.dataset.y; panelBody.innerHTML = `<h2>${sections.health.title}</h2>${renderHealth()}`; wireHealth(); });
+  const tipEl = document.getElementById('hTip');
+  panelBody.querySelectorAll('[data-tip]').forEach(n => {
+    n.addEventListener('pointerenter', () => { tipEl.textContent = n.dataset.tip; tipEl.style.opacity = 1; });
+    n.addEventListener('pointermove', e => { tipEl.style.left = e.clientX + 'px'; tipEl.style.top = e.clientY + 'px'; });
+    n.addEventListener('pointerleave', () => (tipEl.style.opacity = 0));
+  });
+}
+
+// ---------------- Lifting (data from lift-data.js, from Hevy) ----------------
+const L = window.LIFTS;
+function renderLifting() {
+  if (!L) return '<p>No lifting data yet.</p>';
+  const b = L.bench, ms = b.monthly, W = 640, Ht = 170, P = 30;
+  const lo = 140, hi = 320, xs = i => P + i * (W - P * 2) / (ms.length - 1), ys = v => Ht - 22 - (v - lo) / (hi - lo) * (Ht - 40);
+  const line = ms.map((m, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(m[1]).toFixed(1)}`).join(' ');
+  const grid = [150, 200, 250, 300].map(v => `<line x1="${P}" x2="${W - P}" y1="${ys(v)}" y2="${ys(v)}" stroke="rgba(255,255,255,.07)"/>
+    <text x="${P - 6}" y="${ys(v) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${v}</text>`).join('');
+  const dots = ms.map((m, i) => `<circle cx="${xs(i)}" cy="${ys(m[1])}" r="3.5" fill="#ff8a5b" data-tip="${new Date(m[0] + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · ~${m[1]} lb estimated max"/>`).join('');
+  const yrs = ms.map((m, i) => [m[0].slice(0, 4), i]).filter(([y], i, a) => !i || a[i - 1][0] !== y)
+    .map(([y, i]) => `<text x="${xs(i)}" y="${Ht - 4}" fill="#a9a3b5" font-size="10">${y}</text>`).join('');
+  const card = (x, db) => `<div class="l-card"><small>${x.name}</small>
+      <b>${x.bw ? x.reps + ' <span>reps</span>' : x.w + ' <span>lb' + (db ? ' each' : '') + '</span>'}</b>
+      <em>${x.bw ? 'bodyweight' : '× ' + x.reps + (x.reps === 1 ? ' rep' : ' reps')} · ${fmtD(x.date)}</em></div>`;
+  return `
+    <div class="h-src"><span><i style="background:#6f8cff"></i>Hevy · ~${L.workouts} workouts since ${fmtD(L.since + '-01').replace(/ \d+,/, '')}</span></div>
+    <div class="l-hero">
+      <div><small>Bench press · 1-rep max</small><b>${b.pr}<span> lb</span></b><em>${fmtD(b.prDate)} · ${b.sessions} bench sessions logged</em></div>
+      <div class="l-miles">${b.milestones.map(([d, w]) => `<span><b>${w}</b>${new Date(d + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>`).join('<i>→</i>')}</div>
+    </div>
+    <div class="h-h3">Bench, month by month</div>
+    <svg class="l-chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Bench press progress">${grid}
+      <path d="${line} L${xs(ms.length - 1)} ${Ht - 22} L${P} ${Ht - 22}Z" fill="url(#lg)" opacity=".35"/>
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a5b"/><stop offset="1" stop-color="#ff8a5b" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line}" fill="none" stroke="#ff8a5b" stroke-width="2.5" stroke-linejoin="round"/>${dots}${yrs}</svg>
+    <p class="h-note" style="margin-top:4px">Estimated max from the best set each month. The ${b.pr} is a real single.</p>
+    <div class="h-h3">Barbell & bodyweight</div>
+    <div class="l-cards">${L.barbell.map(x => card(x)).join('')}</div>
+    <div class="h-h3">Dumbbells</div>
+    <div class="l-cards">${L.dumbbell.map(x => card(x, true)).join('')}</div>
+    <p class="h-note">Best sets from Hevy. Dumbbell weights are per hand. Upper body only.</p>
+    <div class="h-tip" id="hTip"></div>`;
+}
+function wireLifting() {
   const tipEl = document.getElementById('hTip');
   panelBody.querySelectorAll('[data-tip]').forEach(n => {
     n.addEventListener('pointerenter', () => { tipEl.textContent = n.dataset.tip; tipEl.style.opacity = 1; });
@@ -836,7 +914,8 @@ const sections = {
     ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip" data-country="${c}">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}
     ${statesHtml()}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
-  health: { title: 'Health', wide: true, after: wireHealth, get html() { return renderHealth(); } },
+  health: { title: 'Running, biking & swimming', wide: true, after: wireHealth, get html() { return renderHealth(); } },
+  lifting: { title: 'Lifting', wide: true, after: wireLifting, get html() { return renderLifting(); } },
   projects: { title: 'Projects', html: `
     <p>Things I've built.</p>
     <div class="contacts">
@@ -1150,41 +1229,70 @@ add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 0.55, 28, 1, true), sha
 const lampLight = new THREE.PointLight('#ffc875', 0, 14, 1.6);
 lampLight.position.set(0, 2.9, 0); lamp.add(lampLight);
 
-// ---------------- Workout corner → health ----------------
-const gym = interactive(new THREE.Group(), 'health', '🏃 Health & workouts');
-gym.position.set(7.0, 0, -2.9); scene.add(gym);
-box(1.3, 0.05, 3.0, '#2f6f62', 0, 0.03, 0, gym);                                    // yoga mat
-for (const z of [-1.2, 1.2]) cyl(0.06, 0.06, 1.28, '#24584e', 0, 0.06, z, gym).rotation.z = Math.PI / 2; // rolled ends
-// Dumbbell pair
-for (const [x, z] of [[-0.25, -0.5], [0.3, -0.35]]) {
-  const db = new THREE.Group(); db.position.set(x, 0.17, z); db.rotation.y = 0.4; gym.add(db);
-  cyl(0.04, 0.04, 0.5, '#9aa0a6', 0, 0, 0, db, { metalness: .8, roughness: .3 }).rotation.z = Math.PI / 2;
-  for (const s of [-0.2, 0.2]) cyl(0.15, 0.15, 0.12, '#1c1c22', s, 0, 0, db).rotation.z = Math.PI / 2;
+// ---------------- Treadmill → running / biking / swimming ----------------
+const tread = interactive(new THREE.Group(), 'health', '🏃 Running, biking & swimming');
+tread.position.set(8.1, 0, -2.5); scene.add(tread);
+box(1.15, 0.28, 2.7, '#2a2a33', 0, 0.14, 0, tread);                                 // deck
+box(0.86, 0.03, 2.5, '#121216', 0, 0.3, 0.05, tread);                               // belt
+for (const z of [-1.2, 1.3]) cyl(0.07, 0.07, 0.9, '#3a3a44', 0, 0.2, z, tread).rotation.z = Math.PI / 2; // rollers
+for (const x of [-0.5, 0.5]) {
+  box(0.08, 1.35, 0.1, '#3a3a44', x, 0.9, -1.25, tread).rotation.x = -0.18;        // uprights
+  box(0.06, 0.06, 0.7, '#c9ccd3', x, 1.4, -0.95, tread, { metalness: .6, roughness: .35 }); // handrails
 }
-// Kettlebell
-const kb = new THREE.Group(); kb.position.set(0.35, 0, 0.55); gym.add(kb);
-add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16), mat('#e76f51', { roughness: .5 })), 0, 0.26, 0, kb);
-add(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 10, 24, Math.PI), mat('#1c1c22')), 0, 0.46, 0, kb);
-// Running shoes
-for (const [x, z, r] of [[-0.35, 0.9, 0.2], [-0.12, 1.05, -0.1]]) {
-  const shoe = new THREE.Group(); shoe.position.set(x, 0, z); shoe.rotation.y = r; gym.add(shoe);
-  box(0.2, 0.07, 0.5, '#f4f1ec', 0, 0.06, 0, shoe);                                 // sole
-  box(0.19, 0.14, 0.36, '#ff5a5f', 0, 0.16, 0.05, shoe);                            // upper
-  box(0.17, 0.1, 0.16, '#ff5a5f', 0, 0.13, -0.17, shoe);                            // toe box
-  box(0.02, 0.03, 0.3, '#7cf3c8', 0.1, 0.1, 0, shoe, { emissive: '#7cf3c8', emissiveIntensity: .4 }); // swoosh stripe
+const consoleG = new THREE.Group(); consoleG.position.set(0, 1.58, -1.38); consoleG.rotation.x = -0.6; tread.add(consoleG);
+box(1.1, 0.48, 0.12, '#1c1c24', 0, 0, 0, consoleG);
+const treadTex = canvasTex(320, 140, (g, w, h) => {
+  g.fillStyle = '#06141c'; g.fillRect(0, 0, w, h);
+  const mi = H.acts.filter(a => a[1] === 'Run').reduce((t, a) => t + a[2], 0);
+  g.fillStyle = '#7cf3c8'; g.font = 'bold 54px ui-monospace, monospace'; g.fillText(Math.round(mi), 18, 70);
+  g.fillStyle = '#a9e8ff'; g.font = '600 20px system-ui, sans-serif'; g.fillText('MILES RUN', 20, 104);
+  g.fillStyle = '#ff8a5b'; g.fillRect(220, 30, 80, 10); g.fillRect(220, 50, 60, 10); g.fillRect(220, 70, 72, 10);
+});
+add(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.38), new THREE.MeshBasicMaterial({ map: treadTex, toneMapped: false })), 0, 0, 0.065, consoleG);
+// Running shoes and a water bottle beside it
+for (const [x, z, r] of [[-1.0, 0.9, 0.2], [-0.78, 1.05, -0.1]]) {
+  const shoe = new THREE.Group(); shoe.position.set(x, 0, z); shoe.rotation.y = r; tread.add(shoe);
+  box(0.2, 0.07, 0.5, '#f4f1ec', 0, 0.06, 0, shoe);
+  box(0.19, 0.14, 0.36, '#ff5a5f', 0, 0.16, 0.05, shoe);
+  box(0.17, 0.1, 0.16, '#ff5a5f', 0, 0.13, -0.17, shoe);
+  box(0.02, 0.03, 0.3, '#7cf3c8', 0.1, 0.1, 0, shoe, { emissive: '#7cf3c8', emissiveIntensity: .4 });
 }
-// Water bottle
-cyl(0.08, 0.08, 0.4, '#3aa0e8', 0.55, 0.22, -1.05, gym, { roughness: .3 }); cyl(0.05, 0.05, 0.06, '#1c1c22', 0.55, 0.45, -1.05, gym);
+cyl(0.08, 0.08, 0.4, '#3aa0e8', -0.9, 0.22, -1.1, tread, { roughness: .3 }); cyl(0.05, 0.05, 0.06, '#1c1c22', -0.9, 0.45, -1.1, tread);
+
+// ---------------- Bench press station → lifting ----------------
+const benchSt = interactive(new THREE.Group(), 'lifting', '🏋️ Lifting');
+benchSt.position.set(-3.4, 0, 5.6); benchSt.rotation.y = -Math.PI / 2; scene.add(benchSt); // open floor by the left wall
+box(1.55, 0.14, 0.44, '#1d1d25', 0, 0.58, 0, benchSt);                              // pad
+box(1.45, 0.06, 0.36, '#c4554d', 0, 0.665, 0, benchSt);                             // pad top
+for (const x of [-0.6, 0.6]) box(0.08, 0.5, 0.36, '#3a3a44', x, 0.26, 0, benchSt);  // legs
+for (const z of [-0.6, 0.6]) {                                                      // rack uprights + hooks
+  box(0.1, 1.55, 0.1, '#3a3a44', -0.72, 0.78, z, benchSt);
+  box(0.16, 0.06, 0.1, '#e8b84a', -0.64, 1.22, z, benchSt);
+  box(0.36, 0.06, 0.36, '#2a2a33', -0.72, 0.03, z, benchSt);
+}
+const bar = new THREE.Group(); bar.position.set(-0.62, 1.29, 0); benchSt.add(bar);
+cyl(0.025, 0.025, 2.3, '#c9ccd3', 0, 0, 0, bar, { metalness: .85, roughness: .25 }).rotation.x = Math.PI / 2;
+for (const s of [-1, 1]) {                                                          // 305 = 3 plates a side
+  for (let k = 0; k < 3; k++) cyl(0.29, 0.29, 0.06, ['#2f5fd0', '#2f5fd0', '#e8b84a'][k], 0, 0, s * (0.72 + k * 0.07), bar).rotation.x = Math.PI / 2;
+  cyl(0.05, 0.05, 0.06, '#c9ccd3', 0, 0, s * 0.95, bar, { metalness: .8 }).rotation.x = Math.PI / 2; // collar
+}
+// Dumbbell pair on the floor
+for (const [x, z] of [[0.55, 0.62], [0.95, 0.5]]) {
+  const db = new THREE.Group(); db.position.set(x, 0.15, z); db.rotation.y = 0.3; benchSt.add(db);
+  cyl(0.035, 0.035, 0.42, '#9aa0a6', 0, 0, 0, db, { metalness: .8, roughness: .3 }).rotation.z = Math.PI / 2;
+  for (const s of [-0.17, 0.17]) cyl(0.13, 0.13, 0.1, '#1c1c22', s, 0, 0, db).rotation.z = Math.PI / 2;
+}
+const gymBoardTitle = 'RUNNING';
 // Wall board: a small activity heatmap made from the real data
 const gymBoard = new THREE.Group(); gymBoard.position.set(R1 - 0.02, 3.1, -2.9); gymBoard.rotation.y = -Math.PI / 2; scene.add(gymBoard);
-interactive(gymBoard, 'health', '🏃 Health & workouts');
+interactive(gymBoard, 'health', '🏃 Running, biking & swimming');
 noShadow(box(2.6, 1.5, 0.06, '#15151f', 0, 0, 0, gymBoard));
 const gymTex = canvasTex(520, 300, (g, w, h) => {
   g.fillStyle = '#15151f'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#7cf3c8'; g.font = '700 30px system-ui, sans-serif'; g.fillText('HEALTH', 28, 50);
+  g.fillStyle = '#7cf3c8'; g.font = '700 30px system-ui, sans-serif'; g.fillText(gymBoardTitle, 28, 50);
   const runs = H.acts.filter(a => a[1] === 'Run').reduce((t, a) => t + a[2], 0);
   g.fillStyle = '#f4f1ec'; g.font = '600 18px system-ui, sans-serif';
-  g.fillText(`${H.acts.length} workouts · ${Math.round(runs)} mi run`, 28, 82);
+  g.fillText(`${H.acts.length} runs, rides & swims · ${Math.round(runs)} mi run`, 28, 82);
   const byDay = {}; for (const a of H.acts) byDay[a[0]] = (byDay[a[0]] || 0) + a[3];
   const end = new Date((H.updated || '2026-12-12') + 'T12:00'), C = 8, Gp = 2;
   const cols = ['#262633', '#1d4d3f', '#2b7a62', '#45b08e', '#7cf3c8'];
@@ -1263,7 +1371,8 @@ const focus = {
   projects: { pos: new THREE.Vector3(2.8, 3.4, -2.5), target: new THREE.Vector3(2.9, 3.55, -5.0) },
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
-  health:   { pos: new THREE.Vector3(5.6, 2.9, 0.4), target: new THREE.Vector3(7.0, 0.6, -2.9) },
+  health:   { pos: new THREE.Vector3(5.4, 2.7, 0.6), target: new THREE.Vector3(8.1, 1.0, -2.5) },
+  lifting:  { pos: new THREE.Vector3(0.4, 2.6, 3.4), target: new THREE.Vector3(-3.4, 0.8, 5.6) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
 let fly = null, panelOpen = false, viewShift = 0, lookBack = null;
