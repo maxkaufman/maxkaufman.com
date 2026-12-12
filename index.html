@@ -958,7 +958,7 @@ HOME.target = HOME.pos.clone().add(new THREE.Vector3(-0.2, 2.0, -0.4).sub(HOME.p
 let baseFov = 66;
 function fitHome() { camera.fov = camera.aspect < 1 ? baseFov + 16 : baseFov; camera.updateProjectionMatrix(); }
 fitHome();
-camera.position.set(0.5, 5.2, 0.5);
+camera.position.copy(HOME.pos); // no intro fly-in: start right in the room
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
@@ -1256,7 +1256,7 @@ cyl(0.08, 0.08, 0.4, '#3aa0e8', -0.9, 0.22, -1.1, tread, { roughness: .3 }); cyl
 
 // ---------------- Bench press station → lifting ----------------
 const benchSt = interactive(new THREE.Group(), 'lifting', '🏋️ Lifting');
-benchSt.position.set(-3.4, 0, 5.6); benchSt.rotation.y = -Math.PI / 2; scene.add(benchSt); // open floor by the left wall
+benchSt.position.set(-3.1, 0, 5.4); benchSt.rotation.y = Math.PI / 2; benchSt.scale.setScalar(1.35); scene.add(benchSt); // open floor by the left wall
 box(1.55, 0.14, 0.44, '#1d1d25', 0, 0.58, 0, benchSt);                              // pad
 box(1.45, 0.06, 0.36, '#c4554d', 0, 0.665, 0, benchSt);                             // pad top
 for (const x of [-0.6, 0.6]) box(0.08, 0.5, 0.36, '#3a3a44', x, 0.26, 0, benchSt);  // legs
@@ -1367,7 +1367,7 @@ const focus = {
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
   health:   { pos: new THREE.Vector3(5.4, 2.7, 0.6), target: new THREE.Vector3(8.1, 1.0, -2.5) },
-  lifting:  { pos: new THREE.Vector3(0.4, 2.6, 3.4), target: new THREE.Vector3(-3.4, 0.8, 5.6) },
+  lifting:  { pos: new THREE.Vector3(-1.0, 2.5, 3.9), target: new THREE.Vector3(-3.3, 1.0, 5.6) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
 let fly = null, panelOpen = false, viewShift = 0, lookBack = null;
@@ -1438,7 +1438,7 @@ function pick() {
 
 // ---------------- Loop ----------------
 const clock = new THREE.Clock();
-flyTo(HOME.pos, HOME.target, 2.4, () => (controls.enabled = true));
+controls.enabled = true; controls.update();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
 
