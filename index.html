@@ -753,7 +753,7 @@ function renderHomes() {
   const places = Object.values(tot).sort((a, b) => b.n - a.n), max = places[0].n;
   const agg = `<div class="agg"><div class="agg-h">Time in each place</div>${places.map((p, k) => `
       <div class="agg-row" style="--d:${k * 60}ms">
-        <div class="agg-name"><b>${p.city}</b><span>${p.region || ''}${p.stints > 1 ? ` · ${p.stints} stints` : ''}</span></div>
+        <div class="agg-name"><b>${p.city}</b><span>${p.region || ''}</span></div>
         <div class="agg-track"><div class="agg-bar" style="width:${Math.max(8, Math.sqrt(p.n / max) * 100)}%">${cityScene[p.city] ? `<svg viewBox="0 0 400 110" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${scenes[cityScene[p.city]]('agg' + k)}</svg>` : ''}</div></div>
         <div class="agg-dur">${fmtM(p.n)}</div>
       </div>`).join('')}</div>`;
