@@ -53,6 +53,26 @@
   .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.06);
     border: 1px solid rgba(255,255,255,.08); }
   .chip i { font-style: normal; color: var(--muted); margin-right: 5px; }
+  .panel.wide { width: min(760px, 100vw); }
+  .globe-wrap { position: relative; margin: 14px 0; border-radius: 16px; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #10283f, #07070b 70%); }
+  #globe { width: 100%; height: min(62vh, 560px); display: block; touch-action: none; cursor: grab; }
+  #globe:active { cursor: grabbing; }
+  .g-info { position: absolute; left: 14px; bottom: 14px; background: rgba(0,0,0,.6); padding: 10px 14px; border-radius: 10px;
+    opacity: 0; transform: translateY(6px); transition: all .3s; pointer-events: none; backdrop-filter: blur(6px); }
+  .g-info.show { opacity: 1; transform: none; }
+  .g-info b { display: block; font-size: 20px; }
+  .g-info span { font-size: 13px; color: var(--muted); }
+  .g-btn { position: absolute; right: 12px; top: 12px; background: rgba(0,0,0,.55); color: var(--fg); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 13px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .g-btn.show { opacity: 1; pointer-events: auto; }
+  .g-tip { position: absolute; pointer-events: none; font-size: 12px; font-weight: 600; background: #fff; color: #111; padding: 3px 8px;
+    border-radius: 6px; opacity: 0; transform: translate(10px, 10px); white-space: nowrap; }
+  .g-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .g-zoom button { width: 34px; height: 34px; border-radius: 10px; background: rgba(0,0,0,.55); color: var(--fg);
+    border: 1px solid rgba(255,255,255,.15); font-size: 18px; cursor: pointer; }
+  .chip[data-country] { cursor: pointer; }
+  .chip[data-country]:hover { background: rgba(124,243,200,.15); }
   #map svg { width: 100%; height: auto; display: block; }
   #map path { stroke: rgba(255,255,255,.18); stroke-width: .4; fill: rgba(255,255,255,.07); transition: fill .2s; }
   #map path.been { fill: var(--accent); }
@@ -116,7 +136,7 @@ const games = [
     history: [ { season: '1v1', rank: 'Platinum I' }, { season: '2v2', rank: 'Platinum III' }, { season: '3v3', rank: 'Platinum II' }, { season: 'Hoops', rank: 'Platinum II' } ] },
   { name: 'Age of Empires II', short: 'DE · Steam', color: '#d62828', peak: '1256', peakWhen: 'Quick Play Team · Elo',
     history: [ { season: 'QP 1v1', rank: '1210' }, { season: 'QP Team', rank: '1256' } ] },
-  { name: 'Hearthstone Battlegrounds', short: 'HS BG', color: '#f4a261', peak: '?', peakWhen: '', history: [] },
+  { name: 'Hearthstone Battlegrounds', short: 'Solo', color: '#f4a261', peak: '9,758', peakWhen: 'Peak rating (MMR)', history: [] },
 ];
 // Rank names → badge colors (longest match wins, so "grandmaster" beats "master").
 const tierColors = { iron: '#7a7a7a', bronze: '#b0703f', silver: '#b8c2cc', gold: '#e8b84a', platinum: '#3fc1b0',
@@ -139,27 +159,138 @@ function renderGaming() {
 // Countries visited: use the English names from the world map (e.g. 'United States of America', 'United Kingdom').
 const visited = [];
 
+// Common names → names used by the map data
+const aliases = { usa: 'United States of America', us: 'United States of America', 'united states': 'United States of America',
+  america: 'United States of America', uk: 'United Kingdom', england: 'United Kingdom', scotland: 'United Kingdom', wales: 'United Kingdom',
+  'great britain': 'United Kingdom', 'czech republic': 'Czechia', uae: 'United Arab Emirates', holland: 'Netherlands',
+  'the netherlands': 'Netherlands', 'dominican republic': 'Dominican Rep.', bosnia: 'Bosnia and Herz.', 'bosnia and herzegovina': 'Bosnia and Herz.',
+  'south korea': 'South Korea', korea: 'South Korea', 'ivory coast': "Côte d'Ivoire", turkey: 'Turkey', türkiye: 'Turkey',
+  'vatican city': 'Vatican', 'czech': 'Czechia', 'north macedonia': 'Macedonia', 'eswatini': 'eSwatini' };
+const normCountry = n => (aliases[n.trim().toLowerCase()] || n.trim()).toLowerCase();
+let globeState = null;
+
 async function drawMap() {
-  const el = document.getElementById('map'); if (!el) return;
+  const cv = document.getElementById('globe'); if (!cv) return;
+  if (globeState) globeState.alive = false;
+  const info = document.getElementById('ginfo'), back = document.getElementById('gback'), tipEl = document.getElementById('gtip');
+  let d3, topo, world;
   try {
-    const [d3, topo, world] = await Promise.all([
+    [d3, topo, world] = await Promise.all([
       import('https://cdn.jsdelivr.net/npm/d3-geo@3/+esm'),
       import('https://cdn.jsdelivr.net/npm/topojson-client@3/+esm'),
-      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r => r.json()),
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json').then(r => r.json()),
     ]);
-    const land = topo.feature(world, world.objects.countries).features.filter(f => f.properties.name !== 'Antarctica');
-    const proj = d3.geoNaturalEarth1().fitSize([800, 420], { type: 'FeatureCollection', features: land });
-    const path = d3.geoPath(proj), been = new Set(visited.map(v => v.toLowerCase()));
-    el.innerHTML = `<svg viewBox="0 0 800 420">${land.map(f =>
-      `<path class="${been.has(f.properties.name.toLowerCase()) ? 'been' : ''}" d="${path(f)}"><title>${f.properties.name}</title></path>`).join('')}</svg>`;
-  } catch { el.textContent = 'Map failed to load.'; }
+  } catch { cv.replaceWith(Object.assign(document.createElement('p'), { textContent: 'Globe failed to load.' })); return; }
+  if (!cv.isConnected) return;
+
+  const feats = topo.feature(world, world.objects.countries).features;
+  const borders = topo.mesh(world, world.objects.countries, (a, b) => a !== b);
+  const byName = new Map(feats.map(f => [f.properties.name.toLowerCase(), f]));
+  const been = new Set(visited.map(normCountry));
+  const isBeen = f => been.has(f.properties.name.toLowerCase());
+  const missing = visited.filter(v => !byName.has(normCountry(v)));
+  if (missing.length) console.warn('Countries not found on map:', missing);
+
+  const st = globeState = { alive: true, rot: [-10, -25, 0], zoom: 1, anim: null, sel: null, hover: null, spin: true };
+  const ctx = cv.getContext('2d'), dpr = Math.min(devicePixelRatio, 2);
+  let W, H, R;
+  const size = () => { W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; R = Math.min(W, H) / 2 * 0.88; };
+  size(); new ResizeObserver(size).observe(cv);
+  const proj = d3.geoOrthographic().clipAngle(90).precision(0.4);
+  const path = d3.geoPath(proj, ctx), sphere = { type: 'Sphere' }, grat = d3.geoGraticule10();
+  const clampZ = z => Math.max(0.8, Math.min(80, z));
+
+  function draw() {
+    proj.scale(R * st.zoom).translate([W / 2, H / 2]).rotate(st.rot);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.beginPath(); path(sphere); ctx.fillStyle = '#0d2236'; ctx.fill();
+    ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = .6; ctx.stroke();
+    for (const f of feats) {
+      ctx.beginPath(); path(f);
+      ctx.fillStyle = f === st.sel ? (isBeen(f) ? '#d8fff0' : '#9fb3c8') : isBeen(f) ? (f === st.hover ? '#b8ffe4' : '#4fe0ad') : (f === st.hover ? '#4a5d72' : '#2a3747');
+      ctx.fill();
+    }
+    ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(5,12,20,.85)'; ctx.lineWidth = st.zoom > 4 ? 1 : .5; ctx.stroke();
+    if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.beginPath(); path(sphere); ctx.strokeStyle = 'rgba(124,243,200,.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  (function frame() {
+    if (!st.alive || !cv.isConnected) { st.alive = false; return; }
+    if (st.anim) {
+      const a = st.anim; a.k = Math.min(1, a.k + 0.022); const e = ease(a.k);
+      const dl = ((a.to[0] - a.from[0] + 540) % 360) - 180;
+      st.rot = [a.from[0] + dl * e, a.from[1] + (a.to[1] - a.from[1]) * e, 0];
+      st.zoom = a.z0 * Math.pow(a.z1 / a.z0, e);
+      if (a.k >= 1) st.anim = null;
+    } else if (st.spin) st.rot[0] += 0.12;
+    draw(); requestAnimationFrame(frame);
+  })();
+
+  function at(ev) {
+    const r = cv.getBoundingClientRect(), p = [ev.clientX - r.left, ev.clientY - r.top];
+    if (Math.hypot(p[0] - W / 2, p[1] - H / 2) > R * st.zoom) return null;
+    const ll = proj.invert(p); if (!ll || isNaN(ll[0])) return null;
+    return feats.find(f => d3.geoContains(f, ll)) || null;
+  }
+  function focus(f) {
+    st.spin = false; st.sel = f;
+    const [lon, lat] = d3.geoCentroid(f);
+    const r = Math.min(Math.sqrt(d3.geoArea(f) / Math.PI) * 1.7, 1.4);
+    st.anim = { from: [...st.rot], to: [-lon, -lat, 0], z0: st.zoom, z1: clampZ(Math.max(1, 0.42 / Math.sin(r))), k: 0 };
+    info.innerHTML = `<b>${f.properties.name}</b><span>${isBeen(f) ? '✅ Been here' : 'Not yet'}</span>`;
+    info.classList.add('show'); back.classList.add('show');
+  }
+  back.onclick = () => {
+    st.sel = null; info.classList.remove('show'); back.classList.remove('show');
+    st.anim = { from: [...st.rot], to: [st.rot[0], -25, 0], z0: st.zoom, z1: 1, k: 0 };
+  };
+  document.getElementById('gin').onclick = () => { st.anim = null; st.spin = false; st.zoom = clampZ(st.zoom * 1.6); };
+  document.getElementById('gout').onclick = () => { st.anim = null; st.zoom = clampZ(st.zoom / 1.6); };
+  document.querySelectorAll('[data-country]').forEach(c => c.onclick = () => {
+    const f = byName.get(normCountry(c.dataset.country)); if (f) focus(f);
+  });
+
+  const ptrs = new Map(); let moved = 0, pinch0 = null, lastHover = 0;
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; st.spin = false; st.anim = null;
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom }; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (ptrs.has(e.pointerId)) {
+      const prev = ptrs.get(e.pointerId), dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+      if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; st.zoom = clampZ(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d); }
+      else { const k = 57 / (R * st.zoom); st.rot = [st.rot[0] + dx * k, Math.max(-90, Math.min(90, st.rot[1] - dy * k)), 0]; }
+      tipEl.style.opacity = 0;
+    } else if (performance.now() - lastHover > 50) {
+      lastHover = performance.now();
+      const f = at(e); st.hover = f;
+      const r = cv.getBoundingClientRect();
+      tipEl.textContent = f ? f.properties.name + (isBeen(f) ? ' ✅' : '') : '';
+      tipEl.style.opacity = f ? 1 : 0; tipEl.style.left = (e.clientX - r.left) + 'px'; tipEl.style.top = (e.clientY - r.top) + 'px';
+    }
+  });
+  const up = e => {
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null;
+    if (e.type === 'pointerup' && moved < 5) { const f = at(e); if (f) focus(f); }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { st.hover = null; tipEl.style.opacity = 0; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); st.anim = null; st.spin = false; st.zoom = clampZ(st.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 }
 
 const sections = {
-  travel: { title: 'Travel', after: drawMap, get html() { return `
+  travel: { title: 'Travel', wide: true, after: drawMap, get html() { return `
     <div class="stat">${visited.length} <span style="font-size:16px;font-weight:500;color:var(--muted)">countries visited</span></div>
-    <div class="mapbox" id="map"></div>
-    ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}`; } },
+    <div class="globe-wrap">
+      <canvas id="globe"></canvas>
+      <div class="g-tip" id="gtip"></div>
+      <div class="g-info" id="ginfo"></div>
+      <button class="g-btn" id="gback">🌍 Whole globe</button>
+      <div class="g-zoom"><button id="gin" aria-label="Zoom in">+</button><button id="gout" aria-label="Zoom out">−</button></div>
+    </div>
+    <p class="todo" style="border:none;margin-top:0;padding-top:0">Drag to spin · scroll or pinch to zoom · click any country to fly to it</p>
+    ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip" data-country="${c}">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
   about: { title: 'About', html: `
     <p>Hey, I'm Max 👋</p>
@@ -487,6 +618,7 @@ function flyTo(pos, target, dur = 1.2, done) {
 function openSection(id) {
   const s = sections[id]; if (!s) return;
   panelOpen = true;
+  panel.classList.toggle('wide', !!s.wide);
   panelBody.innerHTML = `<h2>${s.title}</h2>${s.html}`;
   s.after?.();
   panel.classList.add('open');
