@@ -592,7 +592,7 @@ const sections = {
     <div class="contacts">
       <a class="contact" href="https://github.com/maxkaufman/maxkaufman.com" target="_blank" rel="noopener" style="--c1:#7cf3c8;--c2:#1f8f6c">
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9.5 20v-6h5v6"/></svg></span>
-        <span class="ct"><b>maxkaufman.com</b><small>This 3D room · Three.js, d3 globe</small></span><span class="arr">↗</span></a>
+        <span class="ct"><b>maxkaufman.com</b><small>Claude vibe coded</small></span><span class="arr">↗</span></a>
       <a class="contact" href="https://github.com/maxkaufman/team-standup-anywhere" target="_blank" rel="noopener" style="--c1:#ffb86b;--c2:#d9480f">
         <span class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0"/><path d="M18.5 2.5v3M17 4h3"/></svg></span>
         <span class="ct"><b>Team Standup Anywhere</b><small>Async daily standups for remote teams · Java</small></span><span class="arr">↗</span></a>
@@ -627,9 +627,9 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 100);
 // Standing inside the room near the front-right corner, looking across it
-const HOME = { pos: new THREE.Vector3(3.0, 2.8, 3.0), target: new THREE.Vector3(-0.2, 2.0, -0.4) };
+const HOME = { pos: new THREE.Vector3(5.6, 3.1, 5.6), target: new THREE.Vector3(-0.2, 2.0, -0.4) };
 // Wider lens on tall/narrow screens
-function fitHome() { camera.fov = camera.aspect < 1 ? 82 : 64; camera.updateProjectionMatrix(); }
+function fitHome() { camera.fov = camera.aspect < 1 ? 78 : 58; camera.updateProjectionMatrix(); }
 fitHome();
 camera.position.set(0.5, 5.2, 0.5);
 
@@ -637,8 +637,10 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 2.2; controls.maxDistance = 4.9;
-controls.minPolarAngle = 0.95; controls.maxPolarAngle = 1.75;
+controls.minDistance = 4.5; controls.maxDistance = 9.5;
+controls.minPolarAngle = 0.9; controls.maxPolarAngle = 1.62;
+// Swing only across the open side of the room, so the view never ends up behind the desk or a wall
+controls.minAzimuthAngle = -0.55; controls.maxAzimuthAngle = 2.05;
 controls.rotateSpeed = 0.55;
 controls.enabled = false;
 
@@ -667,28 +669,29 @@ function interactive(group, id, label, action) {
 }
 
 // ---------------- Room shell ----------------
-box(10.4, 0.4, 10.4, '#b98a5e', -0.2, -0.2, -0.2);                 // floor
-box(10.4, 6.5, 0.3, '#e9dfd2', -0.2, 3.25, -5.25);                 // back wall
-box(0.3, 6.5, 10.4, '#e3d6c6', -5.25, 3.25, -0.2);                 // left wall
-box(10.4, 0.35, 0.36, '#cbbba8', -0.2, 0.18, -5.05);               // skirting
-box(0.36, 0.35, 10.4, '#cbbba8', -5.05, 0.18, -0.2);
+const R0 = -5.4, R1 = 9.4, RS = R1 - R0, RC = (R0 + R1) / 2;          // room extents
+box(RS + 0.3, 0.4, RS + 0.3, '#b98a5e', RC, -0.2, RC);                 // floor
+box(RS + 0.6, 6.7, 0.3, '#e9dfd2', RC, 3.3, -5.25);                 // back wall
+box(0.3, 6.7, RS + 0.6, '#e3d6c6', -5.25, 3.3, RC);                 // left wall
+box(RS, 0.35, 0.36, '#cbbba8', RC, 0.18, -5.05);               // skirting
+box(0.36, 0.35, RS, '#cbbba8', -5.05, 0.18, RC);
 // The other two walls + ceiling, so you're inside the room (they don't cast shadows, so sunlight still gets in)
 const noShadow = m => { m.castShadow = false; return m; };
-noShadow(box(0.3, 6.5, 10.4, '#e6dacb', 5.15, 3.25, -0.2));                   // right wall
-noShadow(box(10.4, 6.5, 0.3, '#ece3d7', -0.2, 3.25, 5.15));                   // front wall
-const ceiling = noShadow(box(10.8, 0.25, 10.8, '#f4efe8', -0.2, 6.6, -0.2, scene, { emissive: '#d9cfc2', emissiveIntensity: .55 })); // ceiling (self-lit so it isn't a dark lid)
-noShadow(box(0.36, 0.35, 10.4, '#cbbba8', 4.97, 0.18, -0.2));                 // skirting
-noShadow(box(10.4, 0.35, 0.36, '#cbbba8', -0.2, 0.18, 4.97));
-noShadow(box(10.4, 0.3, 0.3, '#dccfbf', -0.2, 6.35, -5.0));                   // crown moulding
-noShadow(box(0.3, 0.3, 10.4, '#dccfbf', -5.0, 6.35, -0.2));
+noShadow(box(0.3, 6.7, RS + 0.6, '#e6dacb', R1 + 0.15, 3.3, RC));             // right wall
+noShadow(box(RS + 0.6, 6.7, 0.3, '#ece3d7', RC, 3.3, R1 + 0.15));             // front wall
+const ceiling = noShadow(box(RS + 0.8, 0.3, RS + 0.8, '#f4efe8', RC, 6.6, RC, scene, { emissive: '#d9cfc2', emissiveIntensity: .55 })); // ceiling (self-lit so it isn't a dark lid)
+noShadow(box(0.36, 0.35, RS, '#cbbba8', R1 - 0.18, 0.18, RC));                // skirting
+noShadow(box(RS, 0.35, 0.36, '#cbbba8', RC, 0.18, R1 - 0.18));
+for (const [w, d, x, z] of [[RS, .3, RC, -5.0], [.3, RS, -5.0, RC], [RS, .3, RC, R1 - .15], [.3, RS, R1 - .15, RC]])
+  noShadow(box(w, 0.3, d, '#dccfbf', x, 6.35, z));                           // crown moulding
 // Door on the right wall
-const door = new THREE.Group(); door.position.set(4.98, 0, 2.2); scene.add(door);
+const door = new THREE.Group(); door.position.set(R1 - 0.02, 0, 4.2); scene.add(door);
 noShadow(box(0.12, 4.3, 2.2, '#f7f2ea', 0, 2.15, 0, door));
 noShadow(box(0.1, 4.05, 1.85, '#8a5a3b', -0.04, 2.05, 0, door));
 for (const y of [1.2, 2.9]) noShadow(box(0.05, 1.2, 1.4, '#7a4e33', -0.1, y, 0, door));
 add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), mat('#d4af37', { metalness: .8, roughness: .3 })), -0.16, 2.0, -0.7, door);
 // Framed print on the front wall
-const print = new THREE.Group(); print.position.set(-1.2, 3.4, 4.98); print.rotation.y = Math.PI; scene.add(print);
+const print = new THREE.Group(); print.position.set(-0.6, 3.4, R1 - 0.02); print.rotation.y = Math.PI; scene.add(print);
 noShadow(box(2.6, 1.6, 0.06, '#1c1c1c', 0, 0, 0, print));
 const printTex = canvasTex(520, 320, (g, w, h) => {
   const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#f6c28b'); grd.addColorStop(1, '#e76f51'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
@@ -699,7 +702,17 @@ const printTex = canvasTex(520, 320, (g, w, h) => {
 add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.45), new THREE.MeshStandardMaterial({ map: printTex, roughness: .7 })), 0, 0, 0.035, print);
 // Ceiling light
 const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4dd', emissiveIntensity: .6 });
-add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), 0, 6.44, 0);
+add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), RC, 6.42, RC);
+// Lounge corner in the new space: sofa against the front wall, side table, floor rug
+const sofa = new THREE.Group(); sofa.position.set(4.6, 0, R1 - 1.0); sofa.rotation.y = Math.PI; scene.add(sofa);
+box(4.2, 0.9, 1.5, '#4c6e8f', 0, 0.55, 0, sofa);                                // base
+box(4.2, 1.2, 0.4, '#45667f', 0, 1.3, 0.6, sofa);                               // back
+for (const x of [-2.0, 2.0]) box(0.35, 1.25, 1.5, '#45667f', x, 0.85, 0, sofa); // arms
+for (const x of [-0.95, 0.95]) box(1.85, 0.25, 1.15, '#5a7fa3', x, 1.12, -0.1, sofa); // cushions
+box(0.9, 0.7, 0.25, '#f2c14e', -1.3, 1.45, 0.3, sofa); box(0.8, 0.65, 0.25, '#e76f51', 1.35, 1.43, 0.3, sofa); // pillows
+box(4.0, 0.2, 1.3, '#2e2a26', 0, 0.1, 0, sofa);                                 // feet
+cyl(0.45, 0.45, 0.08, '#8a5a3b', 7.4, 1.0, R1 - 1.0); cyl(0.07, 0.07, 1.0, '#6b4429', 7.4, 0.5, R1 - 1.0); // side table
+box(5.2, 0.03, 3.0, '#d9c7a7', 4.6, 0.02, R1 - 2.6);                            // rug
 cyl(2.6, 2.6, 0.04, '#c4554d', 0.6, 0.02, 0.6);                    // rug
 cyl(2.1, 2.1, 0.045, '#e8a87c', 0.6, 0.025, 0.6);
 
@@ -909,7 +922,7 @@ const hemi = new THREE.HemisphereLight('#fff6e8', '#6b5444', 1); scene.add(hemi)
 const sun = new THREE.DirectionalLight('#fff1dc', 2.2);
 sun.position.set(8, 13, 6); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
-Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 });
 scene.add(sun);
 
 let isDay = true, lampOn = false;
@@ -958,7 +971,7 @@ function openSection(id) {
   panel.classList.add('open');
   const f = focus[id], k = innerWidth > 640 ? 1 : 1.25;
   const p = f.target.clone().add(f.pos.clone().sub(f.target).multiplyScalar(k));
-  p.x = THREE.MathUtils.clamp(p.x, -4.7, 4.6); p.z = THREE.MathUtils.clamp(p.z, -4.7, 4.6); // stay inside the walls
+  p.x = THREE.MathUtils.clamp(p.x, -4.8, 8.8); p.z = THREE.MathUtils.clamp(p.z, -4.8, 8.8); // stay inside the walls
   flyTo(p, f.target);
   hideHint();
 }
@@ -1024,7 +1037,7 @@ renderer.setAnimationLoop(() => {
     controls.update();
     // never let the camera leave the room
     const P = camera.position, M = THREE.MathUtils;
-    P.set(M.clamp(P.x, -4.7, 4.6), M.clamp(P.y, 0.6, 6.1), M.clamp(P.z, -4.7, 4.6));
+    P.set(M.clamp(P.x, -4.8, 8.8), M.clamp(P.y, 0.6, 6.1), M.clamp(P.z, -4.8, 8.8));
   }
 
   // Shift the view left while the side panel is open (wide screens only)
