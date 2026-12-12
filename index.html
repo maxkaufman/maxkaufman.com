@@ -157,7 +157,12 @@ function renderGaming() {
 }
 
 // Countries visited: use the English names from the world map (e.g. 'United States of America', 'United Kingdom').
-const visited = [];
+const visited = [
+  'Canada', 'USA', 'Mexico', 'Costa Rica', 'Bahamas', 'Puerto Rico', 'Aruba', 'Jamaica', 'Colombia',
+  'Tanzania', 'Zimbabwe', 'South Africa',
+  'Netherlands', 'Spain', 'England', 'Scotland', 'France', 'Italy', 'Germany', 'Croatia', 'Czechia', 'Greece', 'Iceland',
+  'Israel',
+];
 
 // Common names → names used by the map data
 const aliases = { usa: 'United States of America', us: 'United States of America', 'united states': 'United States of America',
@@ -185,6 +190,17 @@ async function drawMap() {
 
   const feats = topo.feature(world, world.objects.countries).features;
   const borders = topo.mesh(world, world.objects.countries, (a, b) => a !== b);
+  // Split far-flung overseas territories off their home country (e.g. French Guiana from France)
+  for (const [home, label] of [['France', 'French overseas territory'], ['Netherlands', 'Caribbean Netherlands']]) {
+    const f = feats.find(x => x.properties.name === home); if (!f || f.geometry.type !== 'MultiPolygon') continue;
+    const polys = f.geometry.coordinates.map(c => ({ c, a: d3.geoArea({ type: 'Polygon', coordinates: c }) }));
+    const main = polys.reduce((m, q) => q.a > m.a ? q : m);
+    const ctr = d3.geoCentroid({ type: 'Polygon', coordinates: main.c });
+    const isNear = q => d3.geoDistance(ctr, d3.geoCentroid({ type: 'Polygon', coordinates: q.c })) < 0.32; // ~2000 km
+    const far = polys.filter(q => !isNear(q)); if (!far.length) continue;
+    f.geometry = { type: 'MultiPolygon', coordinates: polys.filter(isNear).map(q => q.c) };
+    feats.push({ type: 'Feature', properties: { name: label }, geometry: { type: 'MultiPolygon', coordinates: far.map(q => q.c) } });
+  }
   const byName = new Map(feats.map(f => [f.properties.name.toLowerCase(), f]));
   const been = new Set(visited.map(normCountry));
   const isBeen = f => been.has(f.properties.name.toLowerCase());
