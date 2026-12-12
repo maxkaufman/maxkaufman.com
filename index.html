@@ -71,7 +71,15 @@
   .g-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
   .g-zoom button { width: 34px; height: 34px; border-radius: 10px; background: rgba(0,0,0,.55); color: var(--fg);
     border: 1px solid rgba(255,255,255,.15); font-size: 18px; cursor: pointer; }
-  .chip[data-country] { cursor: pointer; }
+  .chip[data-country], .chip[data-state] { cursor: pointer; }
+  .chip[data-state]:hover { background: rgba(124,243,200,.15); }
+  .states-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
+  .st-check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+  .st-check:hover { background: rgba(255,255,255,.05); }
+  .st-check input { accent-color: #4fe0ad; width: 16px; height: 16px; }
+  .st-check input:checked + span { color: var(--accent); }
+  .pill-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: var(--fg); border-radius: 999px;
+    padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
   .chip[data-country]:hover { background: rgba(124,243,200,.15); }
   #map svg { width: 100%; height: auto; display: block; }
   #map path { stroke: rgba(255,255,255,.18); stroke-width: .4; fill: rgba(255,255,255,.07); transition: fill .2s; }
@@ -164,6 +172,41 @@ const visited = [
   'Israel',
 ];
 
+// US states visited. Tick them off at /?edit, then copy the list in here.
+const visitedStatesPublished = [];
+const US_STATES = ['Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','Florida','Georgia','Hawaii','Idaho',
+  'Illinois','Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Mississippi','Missouri',
+  'Montana','Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York','North Carolina','North Dakota','Ohio','Oklahoma','Oregon',
+  'Pennsylvania','Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah','Vermont','Virginia','Washington','West Virginia',
+  'Wisconsin','Wyoming'];
+const EDIT = new URLSearchParams(location.search).has('edit');
+const saved = EDIT ? JSON.parse(localStorage.getItem('visitedStates') || 'null') : null;
+const stateSet = new Set(saved || visitedStatesPublished);
+const sortedStates = () => US_STATES.filter(n => stateSet.has(n));
+
+function statesHtml() {
+  const n = stateSet.size;
+  if (!EDIT && !n) return '';
+  const head = `<h3 style="margin:26px 0 10px;font-size:18px">US states <span style="color:var(--muted);font-weight:400" id="stateCount">${n} / 50</span></h3>`;
+  if (!EDIT) return head + `<div class="hist">${sortedStates().map(c => `<div class="chip" data-state="${c}">${c}</div>`).join('')}</div>`;
+  return head + `<p class="todo" style="border:none;margin:0 0 10px;padding:0">Edit mode: tick every state you've been to. Saved in this browser as you go.</p>
+    <div class="states-grid">${US_STATES.map(c => `<label class="st-check"><input type="checkbox" value="${c}" ${stateSet.has(c) ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="pill-btn" id="stCopy">Copy list for the site</button><button class="pill-btn" id="stClear">Clear all</button></div>`;
+}
+function wireStates(focusState) {
+  document.querySelectorAll('[data-state]').forEach(c => c.onclick = () => focusState?.(c.dataset.state));
+  if (!EDIT) return;
+  const save = () => { localStorage.setItem('visitedStates', JSON.stringify(sortedStates())); document.getElementById('stateCount').textContent = `${stateSet.size} / 50`; };
+  document.querySelectorAll('.st-check input').forEach(cb => cb.onchange = () => {
+    cb.checked ? stateSet.add(cb.value) : stateSet.delete(cb.value); save(); if (cb.checked) focusState?.(cb.value);
+  });
+  document.getElementById('stClear').onclick = () => { stateSet.clear(); document.querySelectorAll('.st-check input').forEach(cb => cb.checked = false); save(); };
+  document.getElementById('stCopy').onclick = async () => {
+    const txt = `const visitedStatesPublished = ${JSON.stringify(sortedStates())};`;
+    try { await navigator.clipboard.writeText(txt); toast('Copied! Paste it into index.html'); } catch { prompt('Copy this:', txt); }
+  };
+}
+
 // Common names → names used by the map data
 const aliases = { usa: 'United States of America', us: 'United States of America', 'united states': 'United States of America',
   america: 'United States of America', uk: 'United Kingdom', england: 'United Kingdom', scotland: 'United Kingdom', wales: 'United Kingdom',
@@ -178,12 +221,13 @@ async function drawMap() {
   const cv = document.getElementById('globe'); if (!cv) return;
   if (globeState) globeState.alive = false;
   const info = document.getElementById('ginfo'), back = document.getElementById('gback'), tipEl = document.getElementById('gtip');
-  let d3, topo, world;
+  let d3, topo, world, us;
   try {
-    [d3, topo, world] = await Promise.all([
+    [d3, topo, world, us] = await Promise.all([
       import('https://cdn.jsdelivr.net/npm/d3-geo@3/+esm'),
       import('https://cdn.jsdelivr.net/npm/topojson-client@3/+esm'),
       fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json').then(r => r.json()),
+      fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(r => r.json()),
     ]);
   } catch { cv.replaceWith(Object.assign(document.createElement('p'), { textContent: 'Globe failed to load.' })); return; }
   if (!cv.isConnected) return;
@@ -202,44 +246,114 @@ async function drawMap() {
     feats.push({ type: 'Feature', properties: { name: label }, geometry: { type: 'MultiPolygon', coordinates: far.map(q => q.c) } });
   }
   const byName = new Map(feats.map(f => [f.properties.name.toLowerCase(), f]));
+  // Replace the USA with its 50 states (+ DC) so each state can be lit and clicked
+  const usaFeat = feats.splice(feats.findIndex(f => f.properties.name === 'United States of America'), 1)[0];
+  const stateFeats = topo.feature(us, us.objects.states).features
+    .filter(f => US_STATES.includes(f.properties.name) || f.properties.name === 'District of Columbia')
+    .map(f => { f.properties.isState = true; return f; });
+  feats.push(...stateFeats);
+  const stateByName = new Map(stateFeats.map(f => [f.properties.name, f]));
+  const stateBorders = topo.mesh(us, us.objects.states, (a, b) => a !== b);
   const been = new Set(visited.map(normCountry));
-  const isBeen = f => been.has(f.properties.name.toLowerCase());
+  const isBeen = f => f.properties.isState ? stateSet.has(f.properties.name) : been.has(f.properties.name.toLowerCase());
   const missing = visited.filter(v => !byName.has(normCountry(v)));
   if (missing.length) console.warn('Countries not found on map:', missing);
 
-  const st = globeState = { alive: true, rot: [-10, -25, 0], zoom: 1, anim: null, sel: null, hover: null, spin: true };
+  const st = globeState = { alive: true, rot: [-10, -25, 0], zoom: 1, zoomTo: 1, vel: [0, 0], anim: null, sel: null, hover: null, spin: true, dragging: false };
+  const pins = [...feats.filter(f => !f.properties.isState && isBeen(f)), ...(been.has('united states of america') ? [usaFeat] : [])]
+    .map(f => ({ f, c: f === usaFeat ? [-98.5, 39.5] : d3.geoCentroid(f), ph: Math.random() * 6.28 }));
+  const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + .2, a: Math.random() * .6 + .15, tw: Math.random() * 6.28 }));
   const ctx = cv.getContext('2d'), dpr = Math.min(devicePixelRatio, 2);
   let W, H, R;
   const size = () => { W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; R = Math.min(W, H) / 2 * 0.88; };
   size(); new ResizeObserver(size).observe(cv);
   const proj = d3.geoOrthographic().clipAngle(90).precision(0.4);
   const path = d3.geoPath(proj, ctx), sphere = { type: 'Sphere' }, grat = d3.geoGraticule10();
-  const clampZ = z => Math.max(0.8, Math.min(80, z));
+  const clampZ = z => Math.max(0.7, Math.min(80, z));
 
-  function draw() {
+  function draw(t) {
     proj.scale(R * st.zoom).translate([W / 2, H / 2]).rotate(st.rot);
+    const cx = W / 2, cy = H / 2, r = R * st.zoom;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    ctx.beginPath(); path(sphere); ctx.fillStyle = '#0d2236'; ctx.fill();
-    ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = .6; ctx.stroke();
-    for (const f of feats) {
-      ctx.beginPath(); path(f);
-      ctx.fillStyle = f === st.sel ? (isBeen(f) ? '#d8fff0' : '#9fb3c8') : isBeen(f) ? (f === st.hover ? '#b8ffe4' : '#4fe0ad') : (f === st.hover ? '#4a5d72' : '#2a3747');
-      ctx.fill();
+
+    // Stars (drift gently with rotation)
+    for (const s of stars) {
+      const x = ((s.x * W + st.rot[0] * .6) % W + W) % W, y = ((s.y * H - st.rot[1] * .6) % H + H) % H;
+      ctx.globalAlpha = s.a * (.65 + .35 * Math.sin(t * .002 + s.tw)); ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.29); ctx.fill();
     }
-    ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(5,12,20,.85)'; ctx.lineWidth = st.zoom > 4 ? 1 : .5; ctx.stroke();
-    if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    ctx.beginPath(); path(sphere); ctx.strokeStyle = 'rgba(124,243,200,.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Atmosphere halo
+    if (r < Math.max(W, H) * 2) {
+      const halo = ctx.createRadialGradient(cx, cy, r * .96, cx, cy, r * 1.22);
+      halo.addColorStop(0, 'rgba(110,220,255,.45)'); halo.addColorStop(.35, 'rgba(90,150,255,.14)'); halo.addColorStop(1, 'rgba(60,90,255,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, 6.29); ctx.fill();
+    }
+
+    // Ocean with a soft light source top-left
+    const oc = ctx.createRadialGradient(cx - r * .4, cy - r * .45, r * .05, cx, cy, r * 1.05);
+    oc.addColorStop(0, '#2a6ea8'); oc.addColorStop(.45, '#123e66'); oc.addColorStop(1, '#06162b');
+    ctx.save(); ctx.beginPath(); path(sphere); ctx.fillStyle = oc; ctx.fill(); ctx.clip();
+
+    ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(160,210,255,.07)'; ctx.lineWidth = .6; ctx.stroke();
+
+    // Land: unvisited
+    ctx.fillStyle = '#3b4f63';
+    for (const f of feats) if (!isBeen(f) && f !== st.sel) { ctx.beginPath(); path(f); ctx.fillStyle = f === st.hover ? '#5b7189' : '#3b4f63'; ctx.fill(); }
+    ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(8,20,34,.9)'; ctx.lineWidth = st.zoom > 4 ? 1 : .5; ctx.stroke();
+    ctx.beginPath(); path(stateBorders); ctx.strokeStyle = 'rgba(8,20,34,.6)'; ctx.lineWidth = st.zoom > 3 ? .8 : .35; ctx.stroke();
+
+    // Land: visited, glowing
+    const lg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    lg.addColorStop(0, '#9dffd9'); lg.addColorStop(1, '#2fcf96');
+    ctx.shadowColor = 'rgba(124,243,200,.75)'; ctx.shadowBlur = 10;
+    for (const f of feats) if (isBeen(f) || f === st.sel) {
+      ctx.beginPath(); path(f);
+      ctx.fillStyle = f === st.sel ? (isBeen(f) ? '#eafff6' : '#b9c8d8') : f === st.hover ? '#c4ffe9' : lg; ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); }
+
+    // Pins on visited countries (when zoomed out)
+    if (st.zoom < 5) {
+      const centre = proj.invert([cx, cy]);
+      for (const p of pins) {
+        if (d3.geoDistance(p.c, centre) > 1.45) continue;
+        const [x, y] = proj(p.c), pulse = (t * .0012 + p.ph) % 1;
+        ctx.beginPath(); ctx.arc(x, y, 2 + pulse * 9, 0, 6.29); ctx.strokeStyle = `rgba(255,255,255,${.55 * (1 - pulse)})`; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.29); ctx.fillStyle = '#fff'; ctx.fill();
+      }
+    }
+
+    // 3D shading: highlight top-left, shadow bottom-right
+    const sh = ctx.createRadialGradient(cx - r * .45, cy - r * .5, 0, cx, cy, r * 1.05);
+    sh.addColorStop(0, 'rgba(255,255,255,.14)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(.85, 'rgba(0,0,10,.25)'); sh.addColorStop(1, 'rgba(0,0,10,.55)');
+    ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // Rim light
+    ctx.beginPath(); path(sphere); ctx.strokeStyle = 'rgba(150,230,255,.5)'; ctx.lineWidth = 1.2; ctx.stroke();
   }
-  (function frame() {
+  (function frame(t) {
     if (!st.alive || !cv.isConnected) { st.alive = false; return; }
     if (st.anim) {
-      const a = st.anim; a.k = Math.min(1, a.k + 0.022); const e = ease(a.k);
+      const a = st.anim; a.k = Math.min(1, a.k + 0.02); const e = ease(a.k);
       const dl = ((a.to[0] - a.from[0] + 540) % 360) - 180;
       st.rot = [a.from[0] + dl * e, a.from[1] + (a.to[1] - a.from[1]) * e, 0];
-      st.zoom = a.z0 * Math.pow(a.z1 / a.z0, e);
+      st.zoom = st.zoomTo = a.z0 * Math.pow(a.z1 / a.z0, e);
       if (a.k >= 1) st.anim = null;
-    } else if (st.spin) st.rot[0] += 0.12;
-    draw(); requestAnimationFrame(frame);
+    } else {
+      if (!st.dragging) {
+        // Momentum after a flick, then idle spin
+        if (Math.abs(st.vel[0]) + Math.abs(st.vel[1]) > 0.01) {
+          st.rot = [st.rot[0] + st.vel[0], Math.max(-90, Math.min(90, st.rot[1] + st.vel[1])), 0];
+          st.vel = [st.vel[0] * .93, st.vel[1] * .93];
+        } else if (st.spin) st.rot[0] += 0.1;
+      }
+      st.zoom += (st.zoomTo - st.zoom) * 0.35; // eased zoom for wheel / buttons
+    }
+    draw(t || 0); requestAnimationFrame(frame);
   })();
 
   function at(ev) {
@@ -249,36 +363,48 @@ async function drawMap() {
     return feats.find(f => d3.geoContains(f, ll)) || null;
   }
   function focus(f) {
-    st.spin = false; st.sel = f;
-    const [lon, lat] = d3.geoCentroid(f);
+    st.spin = false; st.sel = f; st.vel = [0, 0];
+    const lower48 = f === usaFeat;  // centre on the lower 48, not skewed by Alaska/Hawaii
+    const [lon, lat] = lower48 ? [-98.5, 39.5] : d3.geoCentroid(f);
     const r = Math.min(Math.sqrt(d3.geoArea(f) / Math.PI) * 1.7, 1.4);
-    st.anim = { from: [...st.rot], to: [-lon, -lat, 0], z0: st.zoom, z1: clampZ(Math.max(1, 0.42 / Math.sin(r))), k: 0 };
-    info.innerHTML = `<b>${f.properties.name}</b><span>${isBeen(f) ? '✅ Been here' : 'Not yet'}</span>`;
+    st.anim = { from: [...st.rot], to: [-lon, -lat, 0], z0: st.zoom, z1: lower48 ? 2.4 : clampZ(Math.max(1, 0.42 / Math.sin(r))), k: 0 };
+    info.innerHTML = `<b>${f.properties.name}</b><span>${f.properties.isState ? 'US state · ' : ''}${isBeen(f) ? '✅ Been here' : 'Not yet'}</span>`;
     info.classList.add('show'); back.classList.add('show');
   }
   back.onclick = () => {
     st.sel = null; info.classList.remove('show'); back.classList.remove('show');
-    st.anim = { from: [...st.rot], to: [st.rot[0], -25, 0], z0: st.zoom, z1: 1, k: 0 };
+    st.vel = [0, 0]; st.anim = { from: [...st.rot], to: [st.rot[0], -25, 0], z0: st.zoom, z1: 1, k: 0 };
   };
-  document.getElementById('gin').onclick = () => { st.anim = null; st.spin = false; st.zoom = clampZ(st.zoom * 1.6); };
-  document.getElementById('gout').onclick = () => { st.anim = null; st.zoom = clampZ(st.zoom / 1.6); };
+  document.getElementById('gin').onclick = () => { st.anim = null; st.spin = false; st.zoomTo = clampZ(st.zoomTo * 1.8); };
+  document.getElementById('gout').onclick = () => { st.anim = null; st.zoomTo = clampZ(st.zoomTo / 1.8); };
   document.querySelectorAll('[data-country]').forEach(c => c.onclick = () => {
     const f = byName.get(normCountry(c.dataset.country)); if (f) focus(f);
   });
+  wireStates(name => { const f = stateByName.get(name); if (f) focus(f); });
 
-  const ptrs = new Map(); let moved = 0, pinch0 = null, lastHover = 0;
+  const ptrs = new Map(); let moved = 0, pinch = null, lastHover = 0, lastMove = 0;
+  const pts = () => [...ptrs.values()];
+  const startPinch = () => { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: st.zoom }; };
   cv.addEventListener('pointerdown', e => {
-    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; st.spin = false; st.anim = null;
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom }; }
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    moved = 0; st.spin = false; st.anim = null; st.vel = [0, 0]; st.dragging = true;
+    if (ptrs.size === 2) startPinch();
   });
   cv.addEventListener('pointermove', e => {
     if (ptrs.has(e.pointerId)) {
       const prev = ptrs.get(e.pointerId), dx = e.clientX - prev[0], dy = e.clientY - prev[1];
       ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
-      if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; st.zoom = clampZ(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d); }
-      else { const k = 57 / (R * st.zoom); st.rot = [st.rot[0] + dx * k, Math.max(-90, Math.min(90, st.rot[1] - dy * k)), 0]; }
+      if (ptrs.size >= 2) {
+        if (!pinch) startPinch();
+        const [a, b] = pts();
+        st.zoom = st.zoomTo = clampZ(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d); // direct 1:1 pinch
+      } else {
+        const k = 57 / (R * st.zoom), vx = dx * k, vy = -dy * k;
+        st.rot = [st.rot[0] + vx, Math.max(-90, Math.min(90, st.rot[1] + vy)), 0];
+        st.vel = [vx, vy]; lastMove = performance.now();
+      }
       tipEl.style.opacity = 0;
-    } else if (performance.now() - lastHover > 50) {
+    } else if (e.pointerType === 'mouse' && performance.now() - lastHover > 50) {
       lastHover = performance.now();
       const f = at(e); st.hover = f;
       const r = cv.getBoundingClientRect();
@@ -287,12 +413,28 @@ async function drawMap() {
     }
   });
   const up = e => {
-    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null;
-    if (e.type === 'pointerup' && moved < 5) { const f = at(e); if (f) focus(f); }
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 1) { pinch = null; st.vel = [0, 0]; } // avoid a jump when one finger lifts
+    if (ptrs.size === 0) {
+      st.dragging = false;
+      if (performance.now() - lastMove > 80) st.vel = [0, 0];
+      if (e.type === 'pointerup' && moved < 6) { const f = at(e); if (f) focus(f); }
+    }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointerleave', () => { st.hover = null; tipEl.style.opacity = 0; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); st.anim = null; st.spin = false; st.zoom = clampZ(st.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  // Mouse wheel + trackpad pinch (trackpad pinch arrives as wheel with ctrlKey)
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); st.anim = null; st.spin = false;
+    const k = e.ctrlKey ? 0.012 : 0.0022;
+    st.zoomTo = clampZ(st.zoomTo * Math.exp(-e.deltaY * k));
+    if (e.ctrlKey) st.zoom = st.zoomTo; // trackpad pinch: no easing lag
+  }, { passive: false });
+  // Safari trackpad gestures
+  let g0 = 1;
+  cv.addEventListener('gesturestart', e => { e.preventDefault(); g0 = st.zoom; st.anim = null; st.spin = false; });
+  cv.addEventListener('gesturechange', e => { e.preventDefault(); st.zoom = st.zoomTo = clampZ(g0 * e.scale); });
 }
 
 const sections = {
@@ -306,7 +448,8 @@ const sections = {
       <div class="g-zoom"><button id="gin" aria-label="Zoom in">+</button><button id="gout" aria-label="Zoom out">−</button></div>
     </div>
     <p class="todo" style="border:none;margin-top:0;padding-top:0">Drag to spin · scroll or pinch to zoom · click any country to fly to it</p>
-    ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip" data-country="${c}">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}`; } },
+    ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip" data-country="${c}">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}
+    ${statesHtml()}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
   about: { title: 'About', html: `
     <p>Hey, I'm Max 👋</p>
