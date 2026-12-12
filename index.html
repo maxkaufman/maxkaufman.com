@@ -105,7 +105,10 @@
   @keyframes tlPulse { 0% { box-shadow: 0 0 0 0 rgba(124,243,200,.6); } 70% { box-shadow: 0 0 0 11px rgba(124,243,200,0); } 100% { box-shadow: 0 0 0 0 rgba(124,243,200,0); } }
   .tl-years { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 7px; }
   .tl-dur { color: var(--muted); font-weight: 500; letter-spacing: .04em; }
-  .tl-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 13px 15px; transition: border-color .2s, transform .2s; }
+  .tl-ic { width: 42px; height: 42px; border-radius: 12px; flex: none; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 6px 16px -6px var(--c2), inset 0 1px 0 rgba(255,255,255,.35); }
+  .tl-ic svg { width: 23px; height: 23px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tl-card { display: flex; align-items: center; gap: 13px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 13px 15px; transition: border-color .2s, transform .2s; }
   .tl-card:hover { border-color: rgba(124,243,200,.4); transform: translateX(3px); }
   .tl-item.now .tl-card { border-color: rgba(124,243,200,.35); background: rgba(124,243,200,.06); }
   .tl-card b { display: block; font-size: 17px; letter-spacing: -.01em; }
@@ -272,8 +275,6 @@ async function drawMap() {
   if (missing.length) console.warn('Countries not found on map:', missing);
 
   const st = globeState = { alive: true, rot: [-10, -25, 0], zoom: 1, zoomTo: 1, vel: [0, 0], anim: null, sel: null, hover: null, spin: true, dragging: false };
-  const pins = [...feats.filter(f => !f.properties.isState && isBeen(f)), ...(been.has('united states of america') ? [usaFeat] : [])]
-    .map(f => ({ f, c: f === usaFeat ? [-98.5, 39.5] : d3.geoCentroid(f), ph: Math.random() * 6.28 }));
   const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + .2, a: Math.random() * .6 + .15, tw: Math.random() * 6.28 }));
   const ctx = cv.getContext('2d'), dpr = Math.min(devicePixelRatio, 2);
   let W, H, R;
@@ -336,17 +337,6 @@ async function drawMap() {
       ctx.strokeStyle = 'rgba(220,255,240,.85)'; ctx.lineWidth = bw * .55; ctx.stroke();
     }
     if (st.sel) { ctx.beginPath(); path(st.sel); ctx.strokeStyle = '#fff'; ctx.lineWidth = bw * 1.8; ctx.stroke(); }
-
-    // Pins on visited countries (when zoomed out)
-    if (st.zoom < 5) {
-      const centre = proj.invert([cx, cy]);
-      for (const p of pins) {
-        if (d3.geoDistance(p.c, centre) > 1.45) continue;
-        const [x, y] = proj(p.c), pulse = (t * .0012 + p.ph) % 1;
-        ctx.beginPath(); ctx.arc(x, y, 2 + pulse * 9, 0, 6.29); ctx.strokeStyle = `rgba(255,255,255,${.55 * (1 - pulse)})`; ctx.lineWidth = 1.2; ctx.stroke();
-        ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.29); ctx.fillStyle = '#fff'; ctx.fill();
-      }
-    }
 
     // 3D shading: highlight top-left, shadow bottom-right
     const sh = ctx.createRadialGradient(cx - r * .45, cy - r * .5, 0, cx, cy, r * 1.05);
@@ -475,6 +465,25 @@ const homes = [
   { city: 'Utah', region: 'USA', from: '2019-07', to: '2020-07' },
   { city: 'Needham', region: 'Massachusetts', from: '2003-01', to: '2019-07' },
 ];
+// Icon + colours for each city (line icons drawn on a 24×24 grid)
+const cityIcons = {
+  family: '<circle cx="7" cy="6.5" r="2.2"/><circle cx="17" cy="6.5" r="2.2"/><circle cx="12" cy="11.5" r="1.7"/><path d="M3 19v-3.5a4 4 0 0 1 8 0M13 15.5a4 4 0 0 1 8 0V19M9.5 19v-1.5a2.5 2.5 0 0 1 5 0V19"/>',
+  mountains: '<path d="m2 20 7-12 4 6.5 2.5-3.5L22 20z"/><path d="m6.6 12 2.4 1.6L11.4 12"/>',
+  snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.3l3.1-.6-1-3M20.4 13.7l-3.1.6 1 3M3.6 13.7l3.1.6-1 3M20.4 10.3l-3.1-.6 1-3"/>',
+  dance: '<circle cx="12" cy="5" r="1.7"/><path d="M12 7v4.5M12 8c1.8-.4 3.6-1.8 4.6-4.2M12 8C10.2 7.6 8.4 6.2 7.4 3.8"/><path d="M12 11.5c-1.6 2.2-4.6 4.6-7.5 8.2 2.6.6 4.6-.6 6 .2 1.6.9 3.8.3 5.2-.7 1.2-.9 2.6-.6 3.8-.3-2.4-2.6-5.6-4.8-7.5-7.4z"/><path d="M8.6 16.6c1.6.8 4.6.9 6.8-.1"/>',
+  guitar: '<path d="m14 10 6.5-6.5M19 2.5l2.5 2.5"/><path d="M13.6 10.4c-1.3-1.3-3.2-.9-3.9.3-.4.6-1 .8-1.7.8-1.6 0-3.4 1-4 2.7-.8 2.3.3 4.5 2.1 5.6 1.9 1.1 4.3.6 5.5-1.3.6-.9.6-2 .7-2.9 0-.7.3-1.3.9-1.7 1.3-.8 1.6-2.6.4-3.5z"/><circle cx="9" cy="15" r="1.3"/>',
+  canyon: '<path d="M2 21h20M3 21v-8h3.5l1-3.5H11l1 3.5v8M15 21v-9.5h3l1 3h2V21"/><circle cx="18.5" cy="5" r="1.8"/>',
+  arts: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.4-.7-2.2 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.2-4-8.8-9-8.8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
+};
+const cityStyle = {
+  Needham:   { icon: 'family',    c1: '#ffc879', c2: '#e2772f' },
+  Denver:    { icon: 'mountains', c1: '#9fd0ff', c2: '#3466d6' },
+  Syracuse:  { icon: 'snow',      c1: '#d4f4ff', c2: '#4aa3df' },
+  Madrid:    { icon: 'dance',     c1: '#ff7a7a', c2: '#c3183f' },
+  Nashville: { icon: 'guitar',    c1: '#f0bb7a', c2: '#94531f' },
+  Utah:      { icon: 'canyon',    c1: '#ffa76b', c2: '#b8400f' },
+  Richmond:  { icon: 'arts',      c1: '#d6a6ff', c2: '#7c3aed' },
+};
 function renderHomes() {
   if (!homes.length) return '<p class="todo">Timeline coming soon.</p>';
   const ym = v => { if (!v) { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1]; } const [y, m] = v.split('-').map(Number); return [y, m]; };
@@ -484,13 +493,12 @@ function renderHomes() {
     const y = Math.floor(n / 12), m = n % 12;
     return [y && `${y} yr${y > 1 ? 's' : ''}`, m && `${m} mo${m > 1 ? 's' : ''}`].filter(Boolean).join(' ');
   };
-  const places = new Set(homes.map(h => h.city)).size;
-  return `<div class="stat">${places} <span style="font-size:16px;font-weight:500;color:var(--muted)">places · ${homes.length - 1} moves since ${ym(homes[homes.length - 1].from)[0]}</span></div>
-    <div class="tl">${homes.map((h, i) => `
+  return `<div class="tl">${homes.map((h, i) => `
       <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 70}ms">
         <div class="tl-dot"></div>
         <div class="tl-years">${fmt(h.from)} – ${h.to ? fmt(h.to) : 'Now'}<span class="tl-dur">${dur(h)}</span></div>
-        <div class="tl-card"><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div>
+        <div class="tl-card">${(st => st ? `<span class="tl-ic" style="--c1:${st.c1};--c2:${st.c2}"><svg viewBox="0 0 24 24">${cityIcons[st.icon]}</svg></span>` : '')(cityStyle[h.city])}
+          <div><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div></div>
       </div>`).join('')}</div>`;
 }
 
