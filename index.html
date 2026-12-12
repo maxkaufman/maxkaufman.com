@@ -13,7 +13,7 @@
   canvas { display: block; touch-action: none; }
   .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
     align-items: center; padding: 24px 30px; pointer-events: none; }
-  .brand { font-weight: 800; font-size: 18px; letter-spacing: -.01em; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+  .brand { padding: 10px 16px; border-radius: 14px; background: rgba(10,10,18,.45); backdrop-filter: blur(10px); font-weight: 800; font-size: 18px; letter-spacing: -.01em; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
   .brand small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
   nav { pointer-events: auto; display: flex; gap: 6px; }
   nav button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: var(--fg);
@@ -105,9 +105,17 @@
   @keyframes tlPulse { 0% { box-shadow: 0 0 0 0 rgba(124,243,200,.6); } 70% { box-shadow: 0 0 0 11px rgba(124,243,200,0); } 100% { box-shadow: 0 0 0 0 rgba(124,243,200,0); } }
   .tl-years { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 7px; }
   .tl-dur { color: var(--muted); font-weight: 500; letter-spacing: .04em; }
-  .tl-ic { width: 42px; height: 42px; border-radius: 12px; flex: none; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 6px 16px -6px var(--c2), inset 0 1px 0 rgba(255,255,255,.35); }
-  .tl-ic svg { width: 23px; height: 23px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tl-card.scene { position: relative; min-height: 96px; padding: 0; overflow: hidden; border-color: rgba(255,255,255,.14); }
+  .tl-card.scene svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform 1s cubic-bezier(.2,.8,.2,1); }
+  .tl-card.scene:hover svg.bg { transform: scale(1.07); }
+  .tl-card.scene::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(6,6,12,.8) 0%, rgba(6,6,12,.5) 34%, rgba(6,6,12,0) 66%); }
+  .tl-card.scene .txt { position: relative; z-index: 1; padding: 18px 18px; }
+  .tl-card.scene b { font-size: 21px; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+  .tl-card.scene span { color: rgba(255,255,255,.82); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  .tl-item.now .tl-card.scene { border-color: var(--accent); box-shadow: 0 10px 34px -12px var(--accent); }
+  .flake { animation: fall linear infinite; }
+  @keyframes fall { from { transform: translate(0, -12px); } to { transform: translate(-14px, 124px); } }
   .tl-card { display: flex; align-items: center; gap: 13px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 13px 15px; transition: border-color .2s, transform .2s; }
   .tl-card:hover { border-color: rgba(124,243,200,.4); transform: translateX(3px); }
   .tl-item.now .tl-card { border-color: rgba(124,243,200,.35); background: rgba(124,243,200,.06); }
@@ -120,9 +128,9 @@
     pointer-events: none; font-size: 14px; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
   .error { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 40px; color: var(--muted); }
-  body.day .brand { color: #1d1a24; text-shadow: none; }
+  body.day .brand { color: #1d1a24; text-shadow: none; background: rgba(255,255,255,.6); }
   body.day .brand small { color: #6b6474; }
-  body.day nav button { color: #1d1a24; background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.1); }
+  body.day nav button { color: #1d1a24; background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.08); }
   body.day nav button:hover { background: rgba(0,0,0,.12); }
   @media (max-width: 640px) {
     .top { flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
@@ -465,25 +473,87 @@ const homes = [
   { city: 'Utah', region: 'USA', from: '2019-07', to: '2020-07' },
   { city: 'Needham', region: 'Massachusetts', from: '2003-01', to: '2019-07' },
 ];
-// Icon + colours for each city (line icons drawn on a 24×24 grid)
-const cityIcons = {
-  family: '<circle cx="7" cy="6.5" r="2.2"/><circle cx="17" cy="6.5" r="2.2"/><circle cx="12" cy="11.5" r="1.7"/><path d="M3 19v-3.5a4 4 0 0 1 8 0M13 15.5a4 4 0 0 1 8 0V19M9.5 19v-1.5a2.5 2.5 0 0 1 5 0V19"/>',
-  mountains: '<path d="m2 20 7-12 4 6.5 2.5-3.5L22 20z"/><path d="m6.6 12 2.4 1.6L11.4 12"/>',
-  snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.3l3.1-.6-1-3M20.4 13.7l-3.1.6 1 3M3.6 13.7l3.1.6-1 3M20.4 10.3l-3.1-.6 1-3"/>',
-  dance: '<circle cx="12" cy="5" r="1.7"/><path d="M12 7v4.5M12 8c1.8-.4 3.6-1.8 4.6-4.2M12 8C10.2 7.6 8.4 6.2 7.4 3.8"/><path d="M12 11.5c-1.6 2.2-4.6 4.6-7.5 8.2 2.6.6 4.6-.6 6 .2 1.6.9 3.8.3 5.2-.7 1.2-.9 2.6-.6 3.8-.3-2.4-2.6-5.6-4.8-7.5-7.4z"/><path d="M8.6 16.6c1.6.8 4.6.9 6.8-.1"/>',
-  guitar: '<path d="m14 10 6.5-6.5M19 2.5l2.5 2.5"/><path d="M13.6 10.4c-1.3-1.3-3.2-.9-3.9.3-.4.6-1 .8-1.7.8-1.6 0-3.4 1-4 2.7-.8 2.3.3 4.5 2.1 5.6 1.9 1.1 4.3.6 5.5-1.3.6-.9.6-2 .7-2.9 0-.7.3-1.3.9-1.7 1.3-.8 1.6-2.6.4-3.5z"/><circle cx="9" cy="15" r="1.3"/>',
-  canyon: '<path d="M2 21h20M3 21v-8h3.5l1-3.5H11l1 3.5v8M15 21v-9.5h3l1 3h2V21"/><circle cx="18.5" cy="5" r="1.8"/>',
-  arts: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.4-.7-2.2 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.2-4-8.8-9-8.8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
+// Illustrated scene for each city (SVG, 400×110, detail on the right so text can sit on the left)
+const flakes = (n, seed) => Array.from({ length: n }, (_, k) => {
+  const x = (k * 53 + seed * 17) % 400, r = 1 + (k * 7 % 5) * .35, d = 5 + (k * 13 % 7), dl = -(k * 1.7 % d);
+  return `<circle class="flake" cx="${x}" cy="0" r="${r}" fill="#fff" opacity="${.5 + (k % 3) * .2}" style="animation-duration:${d}s;animation-delay:${dl}s"/>`;
+}).join('');
+const scenes = {
+  family: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1b4f"/><stop offset=".6" stop-color="#c4553f"/><stop offset="1" stop-color="#f7a85c"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <circle cx="345" cy="72" r="22" fill="#ffd38a" opacity=".85"/>
+    <path d="M0 94 Q100 72 200 90 T400 84 V110 H0Z" fill="#3a2034"/>
+    <g fill="#ffffff" opacity=".22"><circle cx="303" cy="38" r="3"/><circle cx="307" cy="30" r="4.2"/><circle cx="313" cy="21" r="5.4"/></g>
+    <g transform="translate(262 50)"><path d="M0 24 L30 3 L60 24 V50 H0Z" fill="#231427"/><rect x="40" y="4" width="7" height="14" fill="#231427"/>
+      <rect x="9" y="28" width="11" height="9" rx="1" fill="#ffd46b"/><rect x="40" y="28" width="11" height="9" rx="1" fill="#ffd46b"/><rect x="25" y="33" width="10" height="17" rx="1" fill="#ffb347"/></g>
+    <g fill="#1a0f1d" transform="translate(212 72)"><circle r="3.6"/><path d="M-4.3 5h8.6l1 15h-10.6z"/><circle cx="14" cy="1.5" r="3.3"/><path d="M10.3 6.5h7.4l1 13.5h-9.4z"/><circle cx="26" cy="9" r="2.5"/><path d="M23.3 13h5.4l.8 7h-7z"/></g>
+    <g fill="#2a1628"><path d="M352 98 l10 -34 10 34z"/><path d="M375 100 l8 -25 8 25z"/><path d="M238 96 l7 -22 7 22z"/></g>`,
+  mountains: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4fb0"/><stop offset=".65" stop-color="#ef9c8c"/><stop offset="1" stop-color="#ffd6a5"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <circle cx="300" cy="66" r="15" fill="#fff1c9"/>
+    <path d="M0 80 L60 52 L100 66 L150 28 L200 60 L250 36 L300 64 L350 30 L400 56 V110 H0Z" fill="#8f97d9"/>
+    <g fill="#fff"><path d="M150 28 L139 40 L145 38 L150 43 L155 38 L161 40Z"/><path d="M250 36 L240 47 L246 45 L250 49 L255 45 L260 47Z"/><path d="M350 30 L339 42 L345 40 L350 45 L355 40 L361 42Z"/></g>
+    <path d="M0 96 L80 62 L130 82 L190 54 L240 80 L290 58 L340 86 L400 66 V110 H0Z" fill="#4f5aa8"/>
+    <path d="M0 110 V99 L90 84 L170 97 L260 82 L330 95 L400 87 V110Z" fill="#262b66"/>
+    <g fill="#1b1f4d"><path d="M300 100 l6 -18 6 18z"/><path d="M316 102 l5 -14 5 14z"/><path d="M372 99 l6 -19 6 19z"/><path d="M386 101 l5 -13 5 13z"/></g>`,
+  snow: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071833"/><stop offset="1" stop-color="#2a5d90"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <circle cx="352" cy="24" r="9" fill="#eef6ff" opacity=".9"/>
+    <path d="M0 88 Q110 70 210 86 T400 78 V110 H0Z" fill="#c9def3"/>
+    <path d="M0 100 Q120 86 240 98 T400 94 V110 H0Z" fill="#eef6ff"/>
+    ${[[268, 86, 1], [292, 90, .8], [332, 82, 1.15], [362, 88, .9]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 -34 L11 -14 H5 L14 2 H-14 L-5 -14 H-11Z" fill="#123a32"/><path d="M0 -34 L5 -25 L0 -23 L-5 -25Z M-5 -14 L5 -14 L8 -9 L-8 -9Z" fill="#fff"/><rect x="-2" y="2" width="4" height="5" fill="#2b1d14"/></g>`).join('')}
+    ${flakes(22, 3)}`,
+  dance: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d0c22"/><stop offset=".55" stop-color="#d42a43"/><stop offset="1" stop-color="#f5a23b"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <circle cx="318" cy="56" r="40" fill="#ffd166" opacity=".85"/>
+    <g fill="#2a0510" stroke="#2a0510" stroke-linecap="round">
+      <circle cx="318" cy="27" r="5.2" stroke="none"/>
+      <path d="M318 32 L316 57" stroke-width="4.5" fill="none"/>
+      <path d="M317 38 C 326 33, 332 25, 334 14" stroke-width="2.6" fill="none"/>
+      <path d="M317 38 C 307 35, 301 27, 301 17" stroke-width="2.6" fill="none"/>
+      <path d="M316 55 C 300 68, 284 86, 266 101 C 286 96, 299 106, 317 99 C 336 106, 351 96, 372 101 C 352 86, 334 70, 318 55Z" stroke="none"/>
+    </g>
+    <g fill="none" stroke="#f5a23b" stroke-width="1.3" opacity=".7"><path d="M276 96 C 296 91, 338 91, 362 96"/><path d="M286 86 C 302 82, 332 82, 350 86"/></g>
+    <g fill="#ffd166" opacity=".8"><ellipse cx="236" cy="30" rx="3" ry="1.6" transform="rotate(30 236 30)"/><ellipse cx="258" cy="80" rx="3" ry="1.6" transform="rotate(-20 258 80)"/><ellipse cx="385" cy="40" rx="3" ry="1.6" transform="rotate(50 385 40)"/></g>`,
+  guitar: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12062a"/><stop offset="1" stop-color="#3f1152"/></linearGradient>
+      <filter id="g${u}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <g fill="#fff" opacity=".07"><path d="M230 0 L200 110 H262Z"/><path d="M310 0 L285 110 H345Z"/><path d="M385 0 L360 110 H410Z"/></g>
+    <g filter="url(#g${u})" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M318 62 c-3.5-3.5-8.5-2.5-10.5.8-1 1.6-2.7 2.2-4.6 2.2-4.3 0-9.2 2.7-10.8 7.3-2.2 6.2.8 12.2 5.7 15.1 5.1 3 11.6 1.6 14.8-3.5 1.6-2.4 1.6-5.4 1.9-7.8 0-1.9.8-3.5 2.4-4.6 3.5-2.2 4.3-7 1.1-9.5z" stroke="#ff4fd8" stroke-width="2.6"/>
+      <circle cx="305" cy="76" r="3.6" stroke="#ff4fd8" stroke-width="2"/>
+      <path d="M319 61 L352 28" stroke="#5ef0ff" stroke-width="2.6"/><path d="M349 24 L357 32" stroke="#5ef0ff" stroke-width="3.2"/>
+      <path d="M298 86 L304 80" stroke="#ff4fd8" stroke-width="2"/>
+    </g>
+    <g fill="#5ef0ff" filter="url(#g${u})" font-family="system-ui" font-size="18"><text x="250" y="44">♪</text><text x="372" y="72">♫</text><text x="268" y="90" font-size="13">♪</text></g>`,
+  canyon: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd59a"/><stop offset="1" stop-color="#ff7a45"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <circle cx="352" cy="34" r="14" fill="#fff4d6"/>
+    <path d="M150 110 V70 H188 L194 58 H236 L242 70 H268 V60 H300 L306 46 H330 L336 60 H362 V72 H400 V110Z" fill="#da6a3e"/>
+    <g stroke="#fff" stroke-opacity=".14" stroke-width="1.5"><path d="M194 66 H236M306 54 H330M150 80 H400"/></g>
+    <path d="M178 110 V86 H214 L221 72 H262 L268 86 H310 V80 H340 L346 64 H380 L386 80 H400 V110Z" fill="#a43b1d"/>
+    <g stroke="#000" stroke-opacity=".12" stroke-width="1.5"><path d="M221 78 H262M346 72 H380M178 96 H400"/></g>
+    <rect y="102" width="400" height="8" fill="#76290f"/>`,
+  arts: u => `
+    <defs><linearGradient id="a${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22104a"/><stop offset="1" stop-color="#6d32d9"/></linearGradient></defs>
+    <rect width="400" height="110" fill="url(#a${u})"/>
+    <g fill="none" stroke-linecap="round" opacity=".95">
+      <path d="M215 84 C 250 58, 290 100, 340 72" stroke="#ffd166" stroke-width="15"/>
+      <path d="M240 36 C 280 24, 326 54, 392 28" stroke="#06d6a0" stroke-width="11"/>
+      <path d="M262 104 C 300 86, 350 106, 400 88" stroke="#ef476f" stroke-width="13"/>
+      <path d="M300 14 C 330 20, 352 10, 380 16" stroke="#4cc9f0" stroke-width="7"/>
+    </g>
+    <g fill="#ffd166"><circle cx="352" cy="58" r="4"/><circle cx="362" cy="50" r="2"/><circle cx="226" cy="60" r="2.5"/></g>
+    <g fill="#ef476f"><circle cx="238" cy="18" r="3.5"/><circle cx="380" cy="64" r="2.5"/></g>
+    <g fill="#06d6a0"><circle cx="276" cy="64" r="2.2"/><circle cx="208" cy="40" r="3"/></g>`,
 };
-const cityStyle = {
-  Needham:   { icon: 'family',    c1: '#ffc879', c2: '#e2772f' },
-  Denver:    { icon: 'mountains', c1: '#9fd0ff', c2: '#3466d6' },
-  Syracuse:  { icon: 'snow',      c1: '#d4f4ff', c2: '#4aa3df' },
-  Madrid:    { icon: 'dance',     c1: '#ff7a7a', c2: '#c3183f' },
-  Nashville: { icon: 'guitar',    c1: '#f0bb7a', c2: '#94531f' },
-  Utah:      { icon: 'canyon',    c1: '#ffa76b', c2: '#b8400f' },
-  Richmond:  { icon: 'arts',      c1: '#d6a6ff', c2: '#7c3aed' },
-};
+const cityScene = { Needham: 'family', Denver: 'mountains', Syracuse: 'snow', Madrid: 'dance', Nashville: 'guitar', Utah: 'canyon', Richmond: 'arts' };
 function renderHomes() {
   if (!homes.length) return '<p class="todo">Timeline coming soon.</p>';
   const ym = v => { if (!v) { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1]; } const [y, m] = v.split('-').map(Number); return [y, m]; };
@@ -497,8 +567,8 @@ function renderHomes() {
       <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 70}ms">
         <div class="tl-dot"></div>
         <div class="tl-years">${fmt(h.from)} – ${h.to ? fmt(h.to) : 'Now'}<span class="tl-dur">${dur(h)}</span></div>
-        <div class="tl-card">${(st => st ? `<span class="tl-ic" style="--c1:${st.c1};--c2:${st.c2}"><svg viewBox="0 0 24 24">${cityIcons[st.icon]}</svg></span>` : '')(cityStyle[h.city])}
-          <div><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div></div>
+        <div class="tl-card ${cityScene[h.city] ? 'scene' : ''}">${cityScene[h.city] ? `<svg class="bg" viewBox="0 0 400 110" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${scenes[cityScene[h.city]](i)}</svg>` : ''}
+          <div class="txt"><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div></div>
       </div>`).join('')}</div>`;
 }
 
@@ -518,10 +588,15 @@ const sections = {
     ${statesHtml()}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
   projects: { title: 'Projects', html: `
-    <div class="card"><b>maxkaufman.com</b><span>This room. Built with Three.js.</span></div>
-    <div class="card"><b>Project two</b><span>One-line description and a link.</span></div>
-    <div class="card"><b>Project three</b><span>One-line description and a link.</span></div>
-    <p class="todo">Placeholder projects. Swap in your own.</p>` },
+    <p>Things I've built.</p>
+    <div class="contacts">
+      <a class="contact" href="https://github.com/maxkaufman/maxkaufman.com" target="_blank" rel="noopener" style="--c1:#7cf3c8;--c2:#1f8f6c">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9.5 20v-6h5v6"/></svg></span>
+        <span class="ct"><b>maxkaufman.com</b><small>This 3D room · Three.js, d3 globe</small></span><span class="arr">↗</span></a>
+      <a class="contact" href="https://github.com/maxkaufman/team-standup-anywhere" target="_blank" rel="noopener" style="--c1:#ffb86b;--c2:#d9480f">
+        <span class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0"/><path d="M18.5 2.5v3M17 4h3"/></svg></span>
+        <span class="ct"><b>Team Standup Anywhere</b><small>Async daily standups for remote teams · Java</small></span><span class="arr">↗</span></a>
+    </div>` },
   contact: { title: 'Contact', html: `
     <p>Say hi. I read everything.</p>
     <div class="contacts">
@@ -550,20 +625,21 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
-const HOME = { pos: new THREE.Vector3(14, 10.5, 14), target: new THREE.Vector3(-0.3, 1.8, -0.3) };
-// Back the camera off on tall/narrow screens so the whole room fits
-function fitHome() { const k = Math.max(1, 1.3 / camera.aspect); HOME.pos.copy(HOME.target).add(new THREE.Vector3(14.3, 8.7, 14.3).multiplyScalar(k)); }
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 100);
+// Standing inside the room near the front-right corner, looking across it
+const HOME = { pos: new THREE.Vector3(3.0, 2.8, 3.0), target: new THREE.Vector3(-0.2, 2.0, -0.4) };
+// Wider lens on tall/narrow screens
+function fitHome() { camera.fov = camera.aspect < 1 ? 82 : 64; camera.updateProjectionMatrix(); }
 fitHome();
-camera.position.set(28, 22, 28);
+camera.position.set(0.5, 5.2, 0.5);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 9; controls.maxDistance = 45;
-controls.minPolarAngle = 0.45; controls.maxPolarAngle = 1.3;
-controls.minAzimuthAngle = 0.12; controls.maxAzimuthAngle = 1.45;
+controls.minDistance = 2.2; controls.maxDistance = 4.9;
+controls.minPolarAngle = 0.95; controls.maxPolarAngle = 1.75;
+controls.rotateSpeed = 0.55;
 controls.enabled = false;
 
 // ---------------- Helpers ----------------
@@ -596,6 +672,34 @@ box(10.4, 6.5, 0.3, '#e9dfd2', -0.2, 3.25, -5.25);                 // back wall
 box(0.3, 6.5, 10.4, '#e3d6c6', -5.25, 3.25, -0.2);                 // left wall
 box(10.4, 0.35, 0.36, '#cbbba8', -0.2, 0.18, -5.05);               // skirting
 box(0.36, 0.35, 10.4, '#cbbba8', -5.05, 0.18, -0.2);
+// The other two walls + ceiling, so you're inside the room (they don't cast shadows, so sunlight still gets in)
+const noShadow = m => { m.castShadow = false; return m; };
+noShadow(box(0.3, 6.5, 10.4, '#e6dacb', 5.15, 3.25, -0.2));                   // right wall
+noShadow(box(10.4, 6.5, 0.3, '#ece3d7', -0.2, 3.25, 5.15));                   // front wall
+const ceiling = noShadow(box(10.8, 0.25, 10.8, '#f4efe8', -0.2, 6.6, -0.2, scene, { emissive: '#d9cfc2', emissiveIntensity: .55 })); // ceiling (self-lit so it isn't a dark lid)
+noShadow(box(0.36, 0.35, 10.4, '#cbbba8', 4.97, 0.18, -0.2));                 // skirting
+noShadow(box(10.4, 0.35, 0.36, '#cbbba8', -0.2, 0.18, 4.97));
+noShadow(box(10.4, 0.3, 0.3, '#dccfbf', -0.2, 6.35, -5.0));                   // crown moulding
+noShadow(box(0.3, 0.3, 10.4, '#dccfbf', -5.0, 6.35, -0.2));
+// Door on the right wall
+const door = new THREE.Group(); door.position.set(4.98, 0, 2.2); scene.add(door);
+noShadow(box(0.12, 4.3, 2.2, '#f7f2ea', 0, 2.15, 0, door));
+noShadow(box(0.1, 4.05, 1.85, '#8a5a3b', -0.04, 2.05, 0, door));
+for (const y of [1.2, 2.9]) noShadow(box(0.05, 1.2, 1.4, '#7a4e33', -0.1, y, 0, door));
+add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), mat('#d4af37', { metalness: .8, roughness: .3 })), -0.16, 2.0, -0.7, door);
+// Framed print on the front wall
+const print = new THREE.Group(); print.position.set(-1.2, 3.4, 4.98); print.rotation.y = Math.PI; scene.add(print);
+noShadow(box(2.6, 1.6, 0.06, '#1c1c1c', 0, 0, 0, print));
+const printTex = canvasTex(520, 320, (g, w, h) => {
+  const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#f6c28b'); grd.addColorStop(1, '#e76f51'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(w * .7, h * .42, 46, 0, 7); g.fill();
+  [['#3d405b', .62], ['#2a2d45', .78]].forEach(([c, y]) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 20) g.lineTo(x, h * y - Math.sin(x * .02 + y * 9) * 26 - Math.sin(x * .007) * 30); g.lineTo(w, h); g.fill(); });
+});
+add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.45), new THREE.MeshStandardMaterial({ map: printTex, roughness: .7 })), 0, 0, 0.035, print);
+// Ceiling light
+const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4dd', emissiveIntensity: .6 });
+add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), 0, 6.44, 0);
 cyl(2.6, 2.6, 0.04, '#c4554d', 0.6, 0.02, 0.6);                    // rug
 cyl(2.1, 2.1, 0.045, '#e8a87c', 0.6, 0.025, 0.6);
 
@@ -788,7 +892,7 @@ for (let i = 0; i < 9; i++) {
 
 // ---------------- Cat → pet ----------------
 const cat = interactive(new THREE.Group(), 'cat', '🐈 Pet the cat');
-cat.position.set(1.4, 0.05, 1.5); cat.rotation.y = -0.6; scene.add(cat);
+cat.position.set(0.1, 0.05, 0.3); cat.rotation.y = -0.6; scene.add(cat);
 const catBody = new THREE.Group(); cat.add(catBody);
 const fur = '#e0893e';
 box(0.85, 0.4, 0.5, fur, 0, 0.22, 0, catBody);
@@ -833,11 +937,11 @@ let toastTimer;
 function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000); }
 
 const focus = {
-  gaming:   { pos: new THREE.Vector3(1.1, 3.0, -1.0), target: new THREE.Vector3(0.7, 2.2, -4.5) },
-  projects: { pos: new THREE.Vector3(3.2, 3.8, -1.6), target: new THREE.Vector3(2.9, 3.5, -5.0) },
-  contact:  { pos: new THREE.Vector3(2.9, 4.2, -1.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
-  travel:   { pos: new THREE.Vector3(-1.6, 4.6, -0.6), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
-  lived:    { pos: new THREE.Vector3(1.8, 3.6, 2.8), target: new THREE.Vector3(-5, 3.5, 2.3) },
+  gaming:   { pos: new THREE.Vector3(1.0, 2.8, -1.7), target: new THREE.Vector3(0.7, 2.3, -4.5) },
+  projects: { pos: new THREE.Vector3(2.8, 3.4, -2.5), target: new THREE.Vector3(2.9, 3.55, -5.0) },
+  contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
+  travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
+  lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
 let fly = null, panelOpen = false, viewShift = 0;
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -852,8 +956,10 @@ function openSection(id) {
   panelBody.innerHTML = `<h2>${s.title}</h2>${s.html}`;
   s.after?.();
   panel.classList.add('open');
-  const f = focus[id], zoomOut = innerWidth > 640 ? 2.1 : 2.6; // narrow lens, so back off
-  flyTo(f.target.clone().add(f.pos.clone().sub(f.target).multiplyScalar(zoomOut)), f.target);
+  const f = focus[id], k = innerWidth > 640 ? 1 : 1.25;
+  const p = f.target.clone().add(f.pos.clone().sub(f.target).multiplyScalar(k));
+  p.x = THREE.MathUtils.clamp(p.x, -4.7, 4.6); p.z = THREE.MathUtils.clamp(p.z, -4.7, 4.6); // stay inside the walls
+  flyTo(p, f.target);
   hideHint();
 }
 function closeSection() {
@@ -914,7 +1020,12 @@ renderer.setAnimationLoop(() => {
     controls.target.lerpVectors(fly.t0, fly.t1, k);
     camera.lookAt(controls.target);
     if (fly.t >= 1) { const d = fly.done; fly = null; d?.(); }
-  } else if (controls.enabled) controls.update();
+  } else if (controls.enabled) {
+    controls.update();
+    // never let the camera leave the room
+    const P = camera.position, M = THREE.MathUtils;
+    P.set(M.clamp(P.x, -4.7, 4.6), M.clamp(P.y, 0.6, 6.1), M.clamp(P.z, -4.7, 4.6));
+  }
 
   // Shift the view left while the side panel is open (wide screens only)
   const wantShift = panelOpen && innerWidth > 640 ? 1 : 0;
