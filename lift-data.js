@@ -23,7 +23,6 @@ window.LIFTS = {
     { name: 'V-grip cable row', w: 240, reps: 8, date: '2026-11-14' },
     { name: 'Lat pulldown', w: 250, reps: 8, date: '2025-04-13' },
     { name: 'Triceps pushdown', w: 230, reps: 12, date: '2026-05-18' },
-    { name: 'Triceps extension', w: 160, reps: 9, date: '2025-06-19' },
     { name: 'Pec deck', w: 240, reps: 8, date: '2024-12-22' },
     { name: 'Cable curl', w: 180, reps: 8, date: '2026-11-14' },
     { name: 'Rear delt fly', w: 50, reps: 8, date: '2026-11-29' },

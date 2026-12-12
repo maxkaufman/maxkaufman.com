@@ -96,6 +96,7 @@
   .l-miles span { display: grid; text-align: center; } .l-miles span b { font-size: 17px; color: var(--fg); }
   .l-miles i { font-style: normal; opacity: .5; }
   .l-chart { width: 100%; height: auto; display: block; }
+  .l-card b i.r { font-style: normal; font-size: 22px; font-weight: 800; color: #ff8a5b; margin-left: 2px; white-space: nowrap; }
   .l-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .l-card { padding: 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(111,140,255,.14), rgba(111,140,255,.02)); border: 1px solid rgba(111,140,255,.22); }
   .l-card small { color: var(--muted); font-size: 12px; display: block; }
@@ -238,6 +239,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------------- Content (edit me!) ----------------
 // Ranks: edit these. `peak` is the best ever; `history` is season-by-season, newest first.
@@ -875,30 +877,35 @@ function lHeatmap() {
 }
 function renderLifting() {
   if (!L) return '<p>No lifting data yet.</p>';
-  const b = L.bench, ms = b.monthly, W = 640, Ht = 170, P = 30;
-  const lo = 140, hi = 320, xs = i => P + i * (W - P * 2) / (ms.length - 1), ys = v => Ht - 22 - (v - lo) / (hi - lo) * (Ht - 40);
-  const line = ms.map((m, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(m[1]).toFixed(1)}`).join(' ');
-  const grid = [150, 200, 250, 300].map(v => `<line x1="${P}" x2="${W - P}" y1="${ys(v)}" y2="${ys(v)}" stroke="rgba(255,255,255,.07)"/>
-    <text x="${P - 6}" y="${ys(v) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${v}</text>`).join('');
-  const dots = ms.map((m, i) => `<circle cx="${xs(i)}" cy="${ys(m[1])}" r="3.5" fill="#ff8a5b" data-tip="${new Date(m[0] + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · ~${m[1]} lb estimated max"/>`).join('');
-  const yrs = ms.map((m, i) => [m[0].slice(0, 4), i]).filter(([y], i, a) => !i || a[i - 1][0] !== y)
-    .map(([y, i]) => `<text x="${xs(i)}" y="${Ht - 4}" fill="#a9a3b5" font-size="10">${y}</text>`).join('');
+  const b = L.bench, ms = b.monthly.filter(m => m[0] >= '2024-01'), W = 640, Ht = 220, P = 40, R = 16;
+  // time-based x axis so the 2022 → 2024 gap shows as a gap, y axis fit to the data
+  const t = m => +new Date(m + '-15T12:00'), t0 = t(ms[0][0]), t1 = t(ms[ms.length - 1][0]);
+  const lo = 225, hi = 325, xs = m => P + (t(m) - t0) / (t1 - t0) * (W - P - R), ys = v => Ht - 26 - (v - lo) / (hi - lo) * (Ht - 44);
+  const pts = ms.map(m => [xs(m[0]), ys(m[1])]), gapAt = ms.findIndex((m, i) => i && t(m[0]) - t(ms[i - 1][0]) > 120 * 864e5);
+  const seg = a => a.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+  const solid = seg(gapAt > 0 ? pts.slice(gapAt) : pts), gap = gapAt > 0 ? seg(pts.slice(0, gapAt + 1)) : '';
+  const grid = [225, 250, 275, 300, 325].map(v => `<line x1="${P}" x2="${W - R}" y1="${ys(v)}" y2="${ys(v)}" stroke="rgba(255,255,255,.07)"/>
+    <text x="${P - 8}" y="${ys(v) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${v}</text>`).join('');
+  const ticks = []; for (let d = new Date(ms[0][0].slice(0, 4) + '-01-15T12:00'); +d <= t1; d.setMonth(d.getMonth() + 6))
+    if (+d >= t0 - 864e5 * 40) { const m = d.toISOString().slice(0, 7); ticks.push(`<text x="${xs(m)}" y="${Ht - 6}" fill="#a9a3b5" font-size="10" text-anchor="middle">${d.toLocaleDateString('en-US', { month: 'short' })} '${String(d.getFullYear()).slice(2)}</text>`); }
+  const dots = ms.map(m => `<circle cx="${xs(m[0])}" cy="${ys(m[1])}" r="3.5" fill="#ff8a5b" data-tip="${new Date(m[0] + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · ~${m[1]} lb estimated max"/>`).join('');
+  const pr = b.prDate.slice(0, 7), prY = ys(b.pr);
+  const prMark = `<line x1="${P}" x2="${W - R}" y1="${prY}" y2="${prY}" stroke="#ff8a5b" stroke-dasharray="3 4" opacity=".5"/>
+    <circle cx="${xs(pr)}" cy="${prY}" r="5" fill="#fff"/><text x="${xs(pr)}" y="${prY - 10}" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">${b.pr} lb PR</text>`;
   const card = (x, db) => `<div class="l-card"><small>${x.name}</small>
-      <b>${x.bw ? x.reps + ' <span>reps</span>' : x.w + ' <span>lb' + (db ? ' each' : '') + '</span>'}</b>
-      <em>${x.bw ? 'bodyweight' : '× ' + x.reps + (x.reps === 1 ? ' rep' : ' reps')} · ${fmtD(x.date)}</em></div>`;
+      <b>${x.bw ? x.reps + ' <span>reps</span>' : x.w + ' <span>lb' + (db ? ' each' : '') + '</span> <i class="r">× ' + x.reps + '</i>'}</b>
+      <em>${x.bw ? 'bodyweight · ' : ''}${fmtD(x.date)}</em></div>`;
   return `
     <div class="h-src"><span><i style="background:#6f8cff"></i>Hevy · ~${L.workouts} workouts since ${fmtD(L.since + '-01').replace(/ \d+,/, '')}</span></div>
     ${lHeatmap()}
     <div class="h-h3">Bench press</div>
-    <div class="l-hero">
-      <div><small>Bench press · 1-rep max</small><b>${b.pr}<span> lb</span></b><em>${fmtD(b.prDate)} · ${b.sessions} bench sessions logged</em></div>
-      <div class="l-miles">${b.milestones.map(([d, w]) => `<span><b>${w}</b>${new Date(d + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>`).join('<i>→</i>')}</div>
-    </div>
     <svg class="l-chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Bench press progress">${grid}
-      <path d="${line} L${xs(ms.length - 1)} ${Ht - 22} L${P} ${Ht - 22}Z" fill="url(#lg)" opacity=".35"/>
       <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a5b"/><stop offset="1" stop-color="#ff8a5b" stop-opacity="0"/></linearGradient></defs>
-      <path d="${line}" fill="none" stroke="#ff8a5b" stroke-width="2.5" stroke-linejoin="round"/>${dots}${yrs}</svg>
-    <p class="h-note" style="margin-top:4px">Estimated max from the best set each month. The ${b.pr} is a real single.</p>
+      <path d="${solid} L${pts[pts.length - 1][0]} ${Ht - 26} L${pts[Math.max(gapAt, 0)][0]} ${Ht - 26}Z" fill="url(#lg)" opacity=".3"/>
+      ${gap ? `<path d="${gap}" fill="none" stroke="#ff8a5b" stroke-width="2" stroke-dasharray="4 5" opacity=".6"/>` : ''}
+      <path d="${solid}" fill="none" stroke="#ff8a5b" stroke-width="2.5" stroke-linejoin="round"/>${prMark}${dots}${ticks.join('')}
+      <text x="${P - 8}" y="12" fill="#a9a3b5" font-size="10" text-anchor="end">lb</text></svg>
+    <p class="h-note" style="margin-top:4px">Estimated 1-rep max from the best set each month · ${b.sessions} bench sessions logged. The ${b.pr} on ${fmtD(b.prDate)} is a real single; First logged bench: 135 in Aug 2022.</p>
     <div class="h-h3">Barbell & bodyweight</div>
     <div class="l-cards">${L.barbell.map(x => card(x)).join('')}</div>
     <div class="h-h3">Dumbbells</div>
@@ -1019,6 +1026,22 @@ const interactives = [];
 function interactive(group, id, label, action) {
   group.userData = { id, label, action, s: 1 }; interactives.push(group); return group;
 }
+// Real 3D models (Kenney Furniture Kit, CC0 — models/KENNEY-LICENSE.txt).
+// Each model is stretched to fill the same space the old box version used; the box version
+// (`old`) is only hidden once the model has loaded, so the room still works if a file fails.
+const gltfLoader = new GLTFLoader();
+function model(file, { parent = scene, at = [0, 0, 0], size, height, rotY = 0, old, onload }) {
+  gltfLoader.load('models/' + file + '.glb', g => {
+    const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+    const k = height ? [height / sz.y, height / sz.y, height / sz.y] : [size[0] / sz.x, size[1] / sz.y, size[2] / sz.z];
+    m.position.set(-(bb.min.x + sz.x / 2), -bb.min.y, -(bb.min.z + sz.z / 2));
+    const fit = new THREE.Group(); fit.scale.set(...k); fit.add(m);
+    const pivot = new THREE.Group(); pivot.position.set(...at); pivot.rotation.y = rotY; pivot.add(fit); parent.add(pivot);
+    m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.roughness = Math.max(o.material.roughness ?? 0.8, 0.6); } });
+    if (old) old.visible = false;
+    onload?.(pivot, m);
+  }, undefined, e => console.warn('model failed', file, e));
+}
 
 // ---------------- Room shell ----------------
 const R0 = -5.4, R1 = 9.4, RS = R1 - R0, RC = (R0 + R1) / 2;          // room extents
@@ -1057,27 +1080,35 @@ const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#
 add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), RC, 6.42, RC);
 // Lounge corner in the new space: sofa against the front wall, side table, floor rug
 const sofa = new THREE.Group(); sofa.position.set(4.6, 0, R1 - 1.0); scene.add(sofa);
-box(4.2, 0.9, 1.5, '#4c6e8f', 0, 0.55, 0, sofa);                                // base
-box(4.2, 1.2, 0.4, '#45667f', 0, 1.3, 0.6, sofa);                               // back
-for (const x of [-2.0, 2.0]) box(0.35, 1.25, 1.5, '#45667f', x, 0.85, 0, sofa); // arms
-for (const x of [-0.95, 0.95]) box(1.85, 0.25, 1.15, '#5a7fa3', x, 1.12, -0.1, sofa); // cushions
-box(0.9, 0.7, 0.25, '#f2c14e', -1.3, 1.45, 0.3, sofa); box(0.8, 0.65, 0.25, '#e76f51', 1.35, 1.43, 0.3, sofa); // pillows
-box(4.0, 0.2, 1.3, '#2e2a26', 0, 0.1, 0, sofa);                                 // feet
-cyl(0.45, 0.45, 0.08, '#8a5a3b', 7.4, 1.0, R1 - 1.0); cyl(0.07, 0.07, 1.0, '#6b4429', 7.4, 0.5, R1 - 1.0); // side table
+const sofaOld = new THREE.Group(); sofa.add(sofaOld);
+box(4.2, 0.9, 1.5, '#4c6e8f', 0, 0.55, 0, sofaOld);                                // base
+box(4.2, 1.2, 0.4, '#45667f', 0, 1.3, 0.6, sofaOld);                               // back
+for (const x of [-2.0, 2.0]) box(0.35, 1.25, 1.5, '#45667f', x, 0.85, 0, sofaOld); // arms
+for (const x of [-0.95, 0.95]) box(1.85, 0.25, 1.15, '#5a7fa3', x, 1.12, -0.1, sofaOld); // cushions
+box(0.9, 0.7, 0.25, '#f2c14e', -1.3, 1.45, 0.3, sofaOld); box(0.8, 0.65, 0.25, '#e76f51', 1.35, 1.43, 0.3, sofaOld); // pillows
+box(4.0, 0.2, 1.3, '#2e2a26', 0, 0.1, 0, sofaOld);                                 // feet
+const sideOld = new THREE.Group(); scene.add(sideOld);
+cyl(0.45, 0.45, 0.08, '#8a5a3b', 7.4, 1.0, R1 - 1.0, sideOld); cyl(0.07, 0.07, 1.0, '#6b4429', 7.4, 0.5, R1 - 1.0, sideOld); // side table
+model('loungeSofa', { parent: sofa, size: [4.4, 1.7, 1.7], rotY: Math.PI, old: sofaOld });
+model('sideTable', { at: [7.4, 0, R1 - 1.0], size: [1.0, 1.05, 0.9], rotY: Math.PI, old: sideOld });
 box(5.2, 0.03, 3.0, '#d9c7a7', 4.6, 0.02, R1 - 2.6);                            // rug
 cyl(2.6, 2.6, 0.04, '#c4554d', 0.6, 0.02, 0.6);                    // rug
 cyl(2.1, 2.1, 0.045, '#e8a87c', 0.6, 0.025, 0.6);
 
 // ---------------- Desk + chair ----------------
 const DESK_Y = 1.56;
-box(3.4, 0.12, 1.4, '#7a5236', 1, 1.5, -4.2);
+const deskOld = new THREE.Group(); scene.add(deskOld);
+box(3.4, 0.12, 1.4, '#7a5236', 1, 1.5, -4.2, deskOld);
 for (const [dx, dz] of [[-1.55, -0.55], [1.55, -0.55], [-1.55, 0.55], [1.55, 0.55]])
-  box(0.1, 1.44, 0.1, '#3a2a20', 1 + dx, 0.72, -4.2 + dz);
+  box(0.1, 1.44, 0.1, '#3a2a20', 1 + dx, 0.72, -4.2 + dz, deskOld);
+model('desk', { at: [1, 0, -4.2], size: [3.4, DESK_Y, 1.4], old: deskOld });
 const chair = new THREE.Group(); chair.position.set(0.7, 0, -2.9); chair.rotation.y = 0.25; scene.add(chair);
-box(1.0, 0.12, 0.95, '#2f3e55', 0, 0.95, 0, chair);
-box(1.0, 1.1, 0.12, '#2f3e55', 0, 1.55, 0.45, chair);
-cyl(0.06, 0.06, 0.9, '#222', 0, 0.45, 0, chair);
-cyl(0.45, 0.45, 0.06, '#222', 0, 0.04, 0, chair);
+const chairOld = new THREE.Group(); chair.add(chairOld);
+box(1.0, 0.12, 0.95, '#2f3e55', 0, 0.95, 0, chairOld);
+box(1.0, 1.1, 0.12, '#2f3e55', 0, 1.55, 0.45, chairOld);
+cyl(0.06, 0.06, 0.9, '#222', 0, 0.45, 0, chairOld);
+cyl(0.45, 0.45, 0.06, '#222', 0, 0.04, 0, chairOld);
+model('chairDesk', { parent: chair, height: 2.2, rotY: Math.PI, old: chairOld });
 
 // Gaming PC → gaming
 const rgbMats = [];
@@ -1105,9 +1136,13 @@ const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.1), rgb());
 backGlow.position.set(0, 0.9, -0.05); backGlow.material.transparent = true; backGlow.material.opacity = 0.18; monitor.add(backGlow);
 // Desk peripherals
 box(1.8, 0.012, 0.62, '#15151c', 0.75, DESK_Y + 0.006, -3.85);
-box(1.05, 0.045, 0.32, '#1e1e26', 0.5, DESK_Y + 0.03, -3.85);
+const kbOld = box(1.05, 0.045, 0.32, '#1e1e26', 0.5, DESK_Y + 0.03, -3.85);
+model('computerKeyboard', { at: [0.5, DESK_Y + 0.014, -3.85], size: [1.05, 0.08, 0.34], old: kbOld });
 add(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.012, 0.33), rgb()), 0.5, DESK_Y + 0.013, -3.85);
-box(0.14, 0.06, 0.22, '#1e1e26', 1.35, DESK_Y + 0.04, -3.8);
+const mouseOld = box(0.14, 0.06, 0.22, '#1e1e26', 1.35, DESK_Y + 0.04, -3.8);
+model('computerMouse', { at: [1.35, DESK_Y + 0.012, -3.8], size: [0.13, 0.06, 0.22], old: mouseOld });
+model('speakerSmall', { at: [-0.55, DESK_Y, -4.45], height: 0.55, rotY: 0.25 });
+model('speakerSmall', { at: [1.78, DESK_Y, -4.5], height: 0.55, rotY: -0.25 });
 add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.06), rgb()), 1.35, DESK_Y + 0.072, -3.86);
 // Tower under the desk, glass side facing the room
 const tower = interactive(new THREE.Group(), 'gaming', '🎮 Gaming ranks');
@@ -1152,21 +1187,40 @@ for (let i = 0; i < 3; i++) {
 const shelf = new THREE.Group();
 shelf.position.set(-4.6, 0, -1.4); scene.add(shelf);
 const wood = '#6b4a33';
-box(0.08, 3.6, 2.5, wood, -0.36, 1.8, 0, shelf);
-box(0.82, 3.6, 0.08, wood, 0, 1.8, -1.25, shelf);
-box(0.82, 3.6, 0.08, wood, 0, 1.8, 1.25, shelf);
+const shelfOld = new THREE.Group(); shelf.add(shelfOld);
+box(0.08, 3.6, 2.5, wood, -0.36, 1.8, 0, shelfOld);
+box(0.82, 3.6, 0.08, wood, 0, 1.8, -1.25, shelfOld);
+box(0.82, 3.6, 0.08, wood, 0, 1.8, 1.25, shelfOld);
+for (const sy of [0.06, 0.95, 1.85, 2.75, 3.6]) box(0.82, 0.08, 2.5, wood, 0, sy, 0, shelfOld);
 const bookCols = ['#e76f51', '#2a9d8f', '#e9c46a', '#264653', '#f4a261', '#8e7dbe', '#d62828', '#3a86ff', '#f1faee'];
-for (const sy of [0.06, 0.95, 1.85, 2.75, 3.6]) {
-  box(0.82, 0.08, 2.5, wood, 0, sy, 0, shelf);
-  if (sy > 3) continue;
-  let z = -1.12;
-  while (z < 1.05) {
-    const t = 0.1 + Math.random() * 0.1, h = 0.5 + Math.random() * 0.25;
-    if (Math.random() < 0.08) { z += 0.25; continue; }
-    box(0.55, h, t, bookCols[(Math.random() * bookCols.length) | 0], 0.02, sy + 0.04 + h / 2, z + t / 2, shelf);
-    z += t + 0.01;
+let books = null;
+// rows = [[shelf top y, room above it], ...]; zr = usable width along the shelf
+function fillBooks(rows, zr = 1.12, depth = 0.55) {
+  if (books) shelf.remove(books);
+  books = new THREE.Group(); shelf.add(books);
+  for (const [sy, room] of rows) {
+    let z = -zr;
+    while (z < zr - 0.08) {
+      const t = 0.1 + Math.random() * 0.1, h = Math.min(room * 0.88, 0.5 + Math.random() * 0.25) * (0.8 + Math.random() * 0.2);
+      if (Math.random() < 0.08) { z += 0.25; continue; }
+      if (z + t > zr) break;
+      box(depth, h, t, bookCols[(Math.random() * bookCols.length) | 0], 0.02, sy + h / 2, z + t / 2, books);
+      z += t + 0.01;
+    }
   }
 }
+fillBooks([[0.1, 0.85], [0.99, 0.86], [1.89, 0.86], [2.79, 0.81]]);
+model('bookcaseOpen', { parent: shelf, size: [2.5, 3.7, 0.82], rotY: Math.PI / 2, old: shelfOld, onload: piv => {
+  // find the model's real shelf surfaces by casting a ray straight down its middle
+  piv.updateMatrixWorld(true);
+  const o = shelf.localToWorld(new THREE.Vector3(0.05, 5, 0.3));
+  const hits = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(piv, true)
+    .filter(h => h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.9)
+    .map(h => shelf.worldToLocal(h.point.clone()).y).sort((a, b) => a - b)
+    .filter((y, i, a) => i === 0 || y - a[i - 1] > 0.05);
+  const rows = []; for (let i = 0; i < hits.length - 1; i++) { const gap = hits[i + 1] - hits[i]; if (gap > 0.35) rows.push([hits[i], gap - 0.08]); }
+  if (rows.length) fillBooks(rows, 1.0, 0.5);
+} });
 
 // Globe → travel
 const globe = interactive(new THREE.Group(), 'travel', '🌍 Places I\'ve been');
@@ -1221,8 +1275,10 @@ box(0.14, 2.1, 0.2, frame, -1.15, 0, 0.08, win); box(0.14, 2.1, 0.2, frame, 1.15
 box(0.08, 1.9, 0.12, frame, 0, 0, 0.06, win); box(2.2, 0.08, 0.12, frame, 0, 0, 0.06, win);
 box(2.6, 0.1, 0.45, frame, 0, -1.08, 0.2, win);
 // Window plant
-cyl(0.16, 0.12, 0.26, '#c8694a', -0.7, -0.9, 0.2, win);
-for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat('#3f8f4e')), -0.7 + (Math.random() - .5) * .18, -0.68 + i * 0.06, 0.2, win);
+const sillOld = new THREE.Group(); win.add(sillOld);
+cyl(0.16, 0.12, 0.26, '#c8694a', -0.7, -0.9, 0.2, sillOld);
+for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat('#3f8f4e')), -0.7 + (Math.random() - .5) * .18, -0.68 + i * 0.06, 0.2, sillOld);
+model('plantSmall2', { parent: win, at: [-0.7, -1.03, 0.2], height: 0.6, old: sillOld });
 
 // ---------------- Wall clock (real time) ----------------
 const clockTex = canvasTex(256, 256, (g, w) => {
@@ -1244,6 +1300,8 @@ cyl(0.35, 0.4, 0.08, '#222', 0, 0.04, 0, lamp);
 cyl(0.035, 0.035, 3.0, '#222', 0, 1.55, 0, lamp);
 const shadeMat = mat('#f6e7c8', { emissive: '#ffcf7a', emissiveIntensity: 0, side: THREE.DoubleSide });
 add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 0.55, 28, 1, true), shadeMat), 0, 3.15, 0, lamp);
+const lampOld = new THREE.Group(); while (lamp.children.length) lampOld.add(lamp.children[0]); lamp.add(lampOld);
+model('lampRoundFloor', { parent: lamp, height: 3.45, old: lampOld, onload: (p, m) => m.traverse(o => { if (o.isMesh && o.material.name === 'lamp') { o.material = shadeMat; o.castShadow = false; } }) });
 const lampLight = new THREE.PointLight('#ffc875', 0, 14, 1.6);
 lampLight.position.set(0, 2.9, 0); lamp.add(lampLight);
 
@@ -1325,10 +1383,12 @@ const gymTex = canvasTex(520, 300, (g, w, h) => {
 add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.4), new THREE.MeshStandardMaterial({ map: gymTex, roughness: .7 })), 0, 0, 0.035, gymBoard);
 
 // ---------------- Plant ----------------
-cyl(0.42, 0.32, 0.75, '#d9d2c5', -4.2, 0.38, -4.3);
+const plantOld = new THREE.Group(); scene.add(plantOld);
+cyl(0.42, 0.32, 0.75, '#d9d2c5', -4.2, 0.38, -4.3, plantOld);
+model('pottedPlant', { at: [-4.2, 0, -4.3], height: 2.6, rotY: 0.6, old: plantOld });
 for (let i = 0; i < 9; i++) {
   const leaf = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(i % 2 ? '#2f7d4a' : '#3f9a5b')),
-    -4.2 + Math.cos(i * 1.7) * 0.35, 1.0 + i * 0.14, -4.3 + Math.sin(i * 1.7) * 0.35);
+    -4.2 + Math.cos(i * 1.7) * 0.35, 1.0 + i * 0.14, -4.3 + Math.sin(i * 1.7) * 0.35, plantOld);
   leaf.scale.set(1, 1.6, 0.5); leaf.rotation.set(Math.random(), i * 1.7, Math.random() * 0.6);
 }
 
