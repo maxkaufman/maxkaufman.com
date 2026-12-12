@@ -73,13 +73,6 @@
     border: 1px solid rgba(255,255,255,.15); font-size: 18px; cursor: pointer; }
   .chip[data-country], .chip[data-state] { cursor: pointer; }
   .chip[data-state]:hover { background: rgba(124,243,200,.15); }
-  .states-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
-  .st-check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
-  .st-check:hover { background: rgba(255,255,255,.05); }
-  .st-check input { accent-color: #4fe0ad; width: 16px; height: 16px; }
-  .st-check input:checked + span { color: var(--accent); }
-  .pill-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: var(--fg); border-radius: 999px;
-    padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
   .chip[data-country]:hover { background: rgba(124,243,200,.15); }
   #map svg { width: 100%; height: auto; display: block; }
   #map path { stroke: rgba(255,255,255,.18); stroke-width: .4; fill: rgba(255,255,255,.07); transition: fill .2s; }
@@ -173,39 +166,23 @@ const visited = [
   'Israel',
 ];
 
-// US states visited. Tick them off at /?edit, then copy the list in here.
-const visitedStatesPublished = [];
+// US states visited (full names).
+const visitedStates = [];
 const US_STATES = ['Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','Florida','Georgia','Hawaii','Idaho',
   'Illinois','Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Mississippi','Missouri',
   'Montana','Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York','North Carolina','North Dakota','Ohio','Oklahoma','Oregon',
   'Pennsylvania','Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah','Vermont','Virginia','Washington','West Virginia',
   'Wisconsin','Wyoming'];
-const EDIT = new URLSearchParams(location.search).has('edit');
-const saved = EDIT ? JSON.parse(localStorage.getItem('visitedStates') || 'null') : null;
-const stateSet = new Set(saved || visitedStatesPublished);
+const stateSet = new Set(visitedStates);
 const sortedStates = () => US_STATES.filter(n => stateSet.has(n));
 
 function statesHtml() {
-  const n = stateSet.size;
-  if (!EDIT && !n) return '';
-  const head = `<h3 style="margin:26px 0 10px;font-size:18px">US states <span style="color:var(--muted);font-weight:400" id="stateCount">${n} / 50</span></h3>`;
-  if (!EDIT) return head + `<div class="hist">${sortedStates().map(c => `<div class="chip" data-state="${c}">${c}</div>`).join('')}</div>`;
-  return head + `<p class="todo" style="border:none;margin:0 0 10px;padding:0">Edit mode: tick every state you've been to. Saved in this browser as you go.</p>
-    <div class="states-grid">${US_STATES.map(c => `<label class="st-check"><input type="checkbox" value="${c}" ${stateSet.has(c) ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="pill-btn" id="stCopy">Copy list for the site</button><button class="pill-btn" id="stClear">Clear all</button></div>`;
+  if (!stateSet.size) return '';
+  return `<h3 style="margin:26px 0 10px;font-size:18px">US states <span style="color:var(--muted);font-weight:400">${stateSet.size} / 50</span></h3>
+    <div class="hist">${sortedStates().map(c => `<div class="chip" data-state="${c}">${c}</div>`).join('')}</div>`;
 }
 function wireStates(focusState) {
-  document.querySelectorAll('[data-state]').forEach(c => c.onclick = () => focusState?.(c.dataset.state));
-  if (!EDIT) return;
-  const save = () => { localStorage.setItem('visitedStates', JSON.stringify(sortedStates())); document.getElementById('stateCount').textContent = `${stateSet.size} / 50`; };
-  document.querySelectorAll('.st-check input').forEach(cb => cb.onchange = () => {
-    cb.checked ? stateSet.add(cb.value) : stateSet.delete(cb.value); save(); if (cb.checked) focusState?.(cb.value);
-  });
-  document.getElementById('stClear').onclick = () => { stateSet.clear(); document.querySelectorAll('.st-check input').forEach(cb => cb.checked = false); save(); };
-  document.getElementById('stCopy').onclick = async () => {
-    const txt = `const visitedStatesPublished = ${JSON.stringify(sortedStates())};`;
-    try { await navigator.clipboard.writeText(txt); toast('Copied! Paste it into index.html'); } catch { prompt('Copy this:', txt); }
-  };
+  document.querySelectorAll('[data-state]').forEach(c => c.onclick = () => focusState(c.dataset.state));
 }
 
 // Common names → names used by the map data
@@ -397,7 +374,8 @@ async function drawMap() {
   const pts = () => [...ptrs.values()];
   const startPinch = () => { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: st.zoom }; };
   cv.addEventListener('pointerdown', e => {
-    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     moved = 0; st.spin = false; st.anim = null; st.vel = [0, 0]; st.dragging = true;
     if (ptrs.size === 2) startPinch();
   });
@@ -479,9 +457,10 @@ const sections = {
     <p class="todo">Each book on the shelf could become a post.</p>` },
   contact: { title: 'Contact', html: `
     <p>Say hi. I read everything.</p>
-    <div class="card"><b>GitHub</b><span><a href="https://github.com/maxkaufman" target="_blank" rel="noopener">github.com/maxkaufman</a></span></div>
-    <div class="card"><b>Email</b><span>add your email here</span></div>
-    <div class="card"><b>Elsewhere</b><span>X / Instagram / LinkedIn links</span></div>` },
+    <div class="card"><b>Email</b><span><a href="mailto:maxakaufman@yahoo.com">maxakaufman@yahoo.com</a></span></div>
+    <div class="card"><b>LinkedIn</b><span><a href="https://www.linkedin.com/in/maxwell-a-kaufman/" target="_blank" rel="noopener">in/maxwell-a-kaufman</a></span></div>
+    <div class="card"><b>Instagram</b><span><a href="https://instagram.com/max_kauf" target="_blank" rel="noopener">@max_kauf</a></span></div>
+    <div class="card"><b>GitHub</b><span><a href="https://github.com/maxkaufman" target="_blank" rel="noopener">github.com/maxkaufman</a></span></div>` },
 };
 
 // ---------------- Setup ----------------
