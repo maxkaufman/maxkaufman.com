@@ -40,6 +40,19 @@
   .card b { display: block; margin-bottom: 4px; }
   .card span { color: var(--muted); font-size: 14px; }
   .panel a { color: var(--accent); }
+  .game { border: 1px solid rgba(255,255,255,.1); border-left: 4px solid var(--c); border-radius: 12px;
+    padding: 16px; margin-bottom: 14px; background: rgba(255,255,255,.03); }
+  .game h3 { font-size: 15px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .game h3 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .peak { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .badge { width: 44px; height: 44px; border-radius: 12px; flex: none; transform: rotate(45deg);
+    background: linear-gradient(135deg, var(--c), rgba(0,0,0,.35)); box-shadow: 0 0 18px var(--c); opacity: .9; }
+  .peak b { font-size: 20px; display: block; }
+  .peak span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .hist { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08); }
+  .chip i { font-style: normal; color: var(--muted); margin-right: 5px; }
   .todo { font-size: 12px; color: var(--muted); border-top: 1px dashed rgba(255,255,255,.15); padding-top: 12px; margin-top: 18px; }
   .toast { position: fixed; left: 50%; top: 90px; transform: translateX(-50%) translateY(-10px); background: #fff;
     color: #111; font-weight: 600; padding: 9px 18px; border-radius: 999px; opacity: 0; transition: all .3s;
@@ -68,6 +81,7 @@
   <div class="brand">Max Kaufman<small>welcome to my room — click around</small></div>
   <nav>
     <button data-open="about">about</button>
+    <button data-open="gaming">gaming</button>
     <button data-open="projects">projects</button>
     <button data-open="writing">writing</button>
     <button data-open="contact">contact</button>
@@ -85,7 +99,37 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- Content (edit me!) ----------------
+// Ranks: edit these. `peak` is the best ever; `history` is season-by-season, newest first.
+const games = [
+  { name: 'League of Legends', short: 'Solo/Duo · NA', color: '#c89b3c', historyNote: 'End-of-season ranks', peak: 'Master', peakWhen: 'S2023 Split 2 · finished Diamond 1',
+    history: [ { season: 'Now', rank: 'Emerald 2' }, { season: 'S2026 high', rank: 'Diamond 3' }, { season: 'S2025', rank: 'Emerald 2' },
+      { season: 'S2024 S2', rank: 'Emerald 2' }, { season: 'S2024 S1', rank: 'Diamond 2' }, { season: 'S2023 S2', rank: 'Master peak' },
+      { season: 'S2023 S1', rank: 'Gold 1' } ] },
+  { name: 'Rocket League', short: 'RL', color: '#3a86ff', peak: '?', peakWhen: '', history: [] },
+  { name: 'Age of Empires II', short: 'DE · Steam', color: '#d62828', peak: '1256', peakWhen: 'Quick Play Team · Elo',
+    history: [ { season: 'QP 1v1', rank: '1210' }, { season: 'QP Team', rank: '1256' } ] },
+  { name: 'Hearthstone Battlegrounds', short: 'HS BG', color: '#f4a261', peak: '?', peakWhen: '', history: [] },
+];
+// Rank names → badge colors (longest match wins, so "grandmaster" beats "master").
+const tierColors = { iron: '#7a7a7a', bronze: '#b0703f', silver: '#b8c2cc', gold: '#e8b84a', platinum: '#3fc1b0',
+  emerald: '#2fbf71', diamond: '#6aa8ff', master: '#b16cf0', grandmaster: '#e5484d', challenger: '#f5d77f',
+  champion: '#c06cf0', 'grand champion': '#e5484d', 'supersonic legend': '#f2f2ff' };
+function rankColor(rank, fallback) {
+  const k = String(rank).toLowerCase();
+  for (const t of Object.keys(tierColors).sort((a, b) => b.length - a.length)) if (k.includes(t)) return tierColors[t];
+  return fallback;
+}
+function renderGaming() {
+  return `<p>Peak and past ranks from the games I've sunk way too many hours into.</p>` + games.map(g => `
+    <div class="game" style="--c:${rankColor(g.peak, g.color)}">
+      <h3>${g.name}<small>${g.short}</small></h3>
+      <div class="peak"><div class="badge"></div><div><span>Peak</span><b>${g.peak}</b>${g.peakWhen ? `<span>${g.peakWhen}</span>` : ''}</div></div>
+      ${g.history.length ? `<span style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px">${g.historyNote || 'History'}</span><div class="hist">${g.history.map(h => `<div class="chip" style="border-color:${rankColor(h.rank, 'rgba(255,255,255,.08)')}"><i>${h.season}</i>${h.rank}</div>`).join('')}</div>` : ''}
+    </div>`).join('');
+}
+
 const sections = {
+  gaming: { title: 'Gaming', get html() { return renderGaming(); } },
   about: { title: 'About', html: `
     <p>Hey, I'm Max 👋</p>
     <p>A short intro goes here: what you do, what you're into, and what you're building right now.</p>
@@ -120,13 +164,16 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
 const HOME = { pos: new THREE.Vector3(14, 10.5, 14), target: new THREE.Vector3(-0.3, 1.8, -0.3) };
+// Back the camera off on tall/narrow screens so the whole room fits
+function fitHome() { const k = Math.max(1, 1.3 / camera.aspect); HOME.pos.copy(HOME.target).add(new THREE.Vector3(14.3, 8.7, 14.3).multiplyScalar(k)); }
+fitHome();
 camera.position.set(28, 22, 28);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 9; controls.maxDistance = 30;
+controls.minDistance = 9; controls.maxDistance = 45;
 controls.minPolarAngle = 0.45; controls.maxPolarAngle = 1.3;
 controls.minAzimuthAngle = 0.12; controls.maxAzimuthAngle = 1.45;
 controls.enabled = false;
@@ -175,24 +222,59 @@ box(1.0, 1.1, 0.12, '#2f3e55', 0, 1.55, 0.45, chair);
 cyl(0.06, 0.06, 0.9, '#222', 0, 0.45, 0, chair);
 cyl(0.45, 0.45, 0.06, '#222', 0, 0.04, 0, chair);
 
-// Laptop → projects
-const laptop = interactive(new THREE.Group(), 'projects', '💻 Projects');
-laptop.position.set(0.5, DESK_Y, -4.25); scene.add(laptop);
-box(1.2, 0.05, 0.8, '#c9ccd3', 0, 0.025, 0, laptop, { metalness: 0.5, roughness: 0.35 });
-const hinge = new THREE.Group(); hinge.position.set(0, 0.05, -0.38); hinge.rotation.x = -0.22; laptop.add(hinge);
-box(1.2, 0.78, 0.04, '#c9ccd3', 0, 0.39, 0, hinge, { metalness: 0.5, roughness: 0.35 });
-const codeTex = canvasTex(512, 320, (g, w, h) => {
-  g.fillStyle = '#0d1117'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#7cf3c8'; g.font = 'bold 26px monospace'; g.fillText('~/projects', 22, 42);
-  const cols = ['#ff7b72', '#79c0ff', '#d2a8ff', '#a5d6ff', '#7ee787', '#8b949e'];
-  for (let i = 0; i < 9; i++) {
-    let x = 22 + (i % 3) * 24;
-    for (let j = 0; j < 3; j++) { const len = 30 + Math.random() * 110; g.fillStyle = cols[(Math.random() * cols.length) | 0];
-      g.fillRect(x, 72 + i * 26, len, 12); x += len + 12; }
-  }
+// Gaming PC → gaming
+const rgbMats = [];
+const rgb = () => { const m = new THREE.MeshBasicMaterial({ color: '#f0f', toneMapped: false }); rgbMats.push(m); return m; };
+const monitor = interactive(new THREE.Group(), 'gaming', '🎮 Gaming ranks');
+monitor.position.set(0.6, DESK_Y, -4.55); scene.add(monitor);
+box(0.55, 0.04, 0.35, '#1b1b22', 0, 0.02, 0, monitor);
+box(0.09, 0.55, 0.07, '#1b1b22', 0, 0.3, -0.05, monitor);
+box(1.9, 1.02, 0.07, '#111116', 0, 0.9, 0, monitor);
+const rankTex = canvasTex(768, 400, (g, w, h) => {
+  const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#120a24'); grd.addColorStop(1, '#06141c');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#7cf3c8'; g.font = 'bold 34px ui-monospace, monospace'; g.fillText('PEAK RANKS', 34, 58);
+  g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(34, 76, w - 68, 2);
+  games.forEach((gm, i) => {
+    const y = 132 + i * 68, c = rankColor(gm.peak, gm.color);
+    g.fillStyle = c; g.save(); g.translate(56, y - 10); g.rotate(Math.PI / 4); g.fillRect(-14, -14, 28, 28); g.restore();
+    g.fillStyle = '#e8e6f0'; g.font = '600 30px system-ui, sans-serif'; g.fillText(gm.name, 96, y);
+    g.fillStyle = c; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'right'; g.fillText(gm.peak, w - 34, y); g.textAlign = 'left';
+  });
 });
-const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.68), new THREE.MeshBasicMaterial({ map: codeTex, toneMapped: false }));
-screen.position.set(0, 0.39, 0.021); hinge.add(screen);
+const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.94), new THREE.MeshBasicMaterial({ map: rankTex, toneMapped: false }));
+monScreen.position.set(0, 0.9, 0.036); monitor.add(monScreen);
+const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.1), rgb());
+backGlow.position.set(0, 0.9, -0.05); backGlow.material.transparent = true; backGlow.material.opacity = 0.18; monitor.add(backGlow);
+// Desk peripherals
+box(1.8, 0.012, 0.62, '#15151c', 0.75, DESK_Y + 0.006, -3.85);
+box(1.05, 0.045, 0.32, '#1e1e26', 0.5, DESK_Y + 0.03, -3.85);
+add(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.012, 0.33), rgb()), 0.5, DESK_Y + 0.013, -3.85);
+box(0.14, 0.06, 0.22, '#1e1e26', 1.35, DESK_Y + 0.04, -3.8);
+add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.06), rgb()), 1.35, DESK_Y + 0.072, -3.86);
+// Tower under the desk, glass side facing the room
+const tower = interactive(new THREE.Group(), 'gaming', '🎮 Gaming ranks');
+tower.position.set(2.0, 0, -4.25); scene.add(tower);
+box(0.55, 1.25, 1.1, '#141419', 0, 0.66, 0, tower);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.12), new THREE.MeshStandardMaterial({ color: '#0a0a12', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.55 }));
+glass.rotation.y = Math.PI / 2; glass.position.set(0.28, 0.66, 0); tower.add(glass);
+for (const [y, z] of [[0.95, 0.22], [0.45, 0.22], [0.7, -0.25]]) {
+  const fan = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 32), rgb());
+  fan.rotation.y = Math.PI / 2; fan.position.set(0.24, y, z); tower.add(fan);
+}
+add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.15, 0.02), rgb()), 0.27, 0.66, 0.53, tower);
+const towerLight = new THREE.PointLight('#ff00ff', 2.5, 3, 2); towerLight.position.set(0.6, 0.7, 0); tower.add(towerLight);
+
+// Corkboard → projects
+const cork = interactive(new THREE.Group(), 'projects', '📌 Projects');
+cork.position.set(2.9, 3.55, -5.08); scene.add(cork);
+box(1.6, 1.15, 0.06, '#5a3e2b', 0, 0, 0, cork);
+box(1.48, 1.03, 0.04, '#c79a63', 0, 0, 0.02, cork);
+[['#fff7a8', -0.45, 0.2, 0.08], ['#a8e6ff', 0.05, 0.25, -0.06], ['#ffc2d1', 0.48, 0.12, 0.1], ['#c8f7c5', -0.2, -0.25, -0.1], ['#ffffff', 0.35, -0.24, 0.05]]
+  .forEach(([c, x, y, r]) => {
+    const n = box(0.38, 0.38, 0.01, c, x, y, 0.05, cork); n.rotation.z = r;
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), mat('#e63946')), x, y + 0.14, 0.07, cork);
+  });
 
 // Phone → contact
 const phone = interactive(new THREE.Group(), 'contact', '📱 Contact');
@@ -340,7 +422,8 @@ let toastTimer;
 function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000); }
 
 const focus = {
-  projects: { pos: new THREE.Vector3(1.4, 3.6, 0.6), target: new THREE.Vector3(0.6, 1.9, -4.4) },
+  gaming:   { pos: new THREE.Vector3(1.1, 3.0, -1.0), target: new THREE.Vector3(0.7, 2.2, -4.5) },
+  projects: { pos: new THREE.Vector3(3.2, 3.8, -1.6), target: new THREE.Vector3(2.9, 3.5, -5.0) },
   contact:  { pos: new THREE.Vector3(2.9, 4.2, -1.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   writing:  { pos: new THREE.Vector3(1.6, 2.8, -0.4), target: new THREE.Vector3(-4.6, 1.9, -1.4) },
   about:    { pos: new THREE.Vector3(1.8, 3.6, 2.8), target: new THREE.Vector3(-5, 3.5, 2.3) },
@@ -435,6 +518,10 @@ renderer.setAnimationLoop(() => {
     g.scale.setScalar(g.userData.s);
   }
 
+  // RGB
+  rgbMats.forEach((m, i) => m.color.setHSL((t * 0.08 + i * 0.07) % 1, 1, 0.55));
+  towerLight.color.setHSL((t * 0.08) % 1, 1, 0.5);
+
   // Ambient life
   catBody.scale.y = 1 + Math.sin(t * 2) * 0.025;
   if (catJump > 0) { catJump -= dt * 1.6; catBody.position.y = Math.sin(Math.max(catJump, 0) * Math.PI) * 0.5; }
@@ -450,7 +537,7 @@ renderer.setAnimationLoop(() => {
 });
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitHome();
   renderer.setSize(innerWidth, innerHeight);
 });
 </script>
