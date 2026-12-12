@@ -1277,7 +1277,7 @@ cyl(0.08, 0.08, 0.4, '#3aa0e8', -0.9, 0.22, -1.1, tread, { roughness: .3 }); cyl
 
 // ---------------- Bench press station → lifting ----------------
 const benchSt = interactive(new THREE.Group(), 'lifting', '🏋️ Lifting');
-benchSt.position.set(-3.1, 0, 5.4); benchSt.rotation.y = Math.PI / 2; benchSt.scale.setScalar(1.35); scene.add(benchSt); // open floor by the left wall
+benchSt.position.set(-2.5, 0, 5.4); benchSt.rotation.y = Math.PI / 2; benchSt.scale.setScalar(2.0); scene.add(benchSt); // open floor by the left wall
 box(1.55, 0.14, 0.44, '#1d1d25', 0, 0.58, 0, benchSt);                              // pad
 box(1.45, 0.06, 0.36, '#c4554d', 0, 0.665, 0, benchSt);                             // pad top
 for (const x of [-0.6, 0.6]) box(0.08, 0.5, 0.36, '#3a3a44', x, 0.26, 0, benchSt);  // legs
@@ -1388,7 +1388,7 @@ const focus = {
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
   health:   { pos: new THREE.Vector3(5.4, 2.7, 0.6), target: new THREE.Vector3(8.1, 1.0, -2.5) },
-  lifting:  { pos: new THREE.Vector3(-1.0, 2.5, 3.9), target: new THREE.Vector3(-3.3, 1.0, 5.6) },
+  lifting:  { pos: new THREE.Vector3(0.6, 3.2, 3.6), target: new THREE.Vector3(-2.6, 1.4, 5.8) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
 let fly = null, panelOpen = false, viewShift = 0, lookBack = null;
