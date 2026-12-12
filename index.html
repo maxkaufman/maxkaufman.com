@@ -180,6 +180,9 @@ const games = [
   { name: 'Age of Empires II', short: 'DE · Steam', color: '#d62828', peak: '1256', peakWhen: 'Quick Play Team · Elo',
     history: [ { season: 'QP 1v1', rank: '1210' }, { season: 'QP Team', rank: '1256' } ] },
   { name: 'Hearthstone Battlegrounds', short: 'Solo', color: '#f4a261', peak: '9,758', peakWhen: 'Peak rating (MMR)', history: [] },
+  { name: 'Chess', short: 'Chess.com · maxk1757', color: '#81b64c', peak: '1198', peakWhen: 'Rapid · Jul 2023', historyNote: 'Best by time control',
+    history: [ { season: 'Rapid', rank: '1198' }, { season: 'Bullet', rank: '1127' }, { season: 'Blitz', rank: '1024' },
+      { season: 'Puzzles', rank: '1781' }, { season: 'Now Rapid', rank: '883' } ] },
 ];
 // Rank names → badge colors (longest match wins, so "grandmaster" beats "master").
 const tierColors = { iron: '#7a7a7a', bronze: '#b0703f', silver: '#b8c2cc', gold: '#e8b84a', platinum: '#3fc1b0',
@@ -627,9 +630,12 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 100);
 // Standing inside the room near the front-right corner, looking across it
-const HOME = { pos: new THREE.Vector3(5.6, 3.1, 5.6), target: new THREE.Vector3(-0.2, 2.0, -0.4) };
+// 360° look-around: you stand in the middle of the room and turn your head
+const HOME = { pos: new THREE.Vector3(2.6, 3.1, 3.0) };
+HOME.target = HOME.pos.clone().add(new THREE.Vector3(-0.2, 2.0, -0.4).sub(HOME.pos).setLength(0.01));
 // Wider lens on tall/narrow screens
-function fitHome() { camera.fov = camera.aspect < 1 ? 78 : 58; camera.updateProjectionMatrix(); }
+let baseFov = 66;
+function fitHome() { camera.fov = camera.aspect < 1 ? baseFov + 16 : baseFov; camera.updateProjectionMatrix(); }
 fitHome();
 camera.position.set(0.5, 5.2, 0.5);
 
@@ -637,11 +643,13 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 4.5; controls.maxDistance = 9.5;
-controls.minPolarAngle = 0.9; controls.maxPolarAngle = 1.62;
-// Swing only across the open side of the room, so the view never ends up behind the desk or a wall
-controls.minAzimuthAngle = -0.55; controls.maxAzimuthAngle = 2.05;
-controls.rotateSpeed = 0.55;
+controls.enableZoom = false;              // scroll changes the lens instead (below), so you never move
+controls.minPolarAngle = 0.55; controls.maxPolarAngle = 2.35;   // look up/down, no limit turning around
+controls.rotateSpeed = -0.35;             // drag the world, like a 360° photo
+renderer.domElement.addEventListener('wheel', e => {
+  if (panelOpen) return; e.preventDefault();
+  baseFov = THREE.MathUtils.clamp(baseFov + e.deltaY * 0.04, 35, 85); fitHome();
+}, { passive: false });
 controls.enabled = false;
 
 // ---------------- Helpers ----------------
@@ -704,7 +712,7 @@ add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.45), new THREE.MeshStandardMa
 const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4dd', emissiveIntensity: .6 });
 add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), RC, 6.42, RC);
 // Lounge corner in the new space: sofa against the front wall, side table, floor rug
-const sofa = new THREE.Group(); sofa.position.set(4.6, 0, R1 - 1.0); sofa.rotation.y = Math.PI; scene.add(sofa);
+const sofa = new THREE.Group(); sofa.position.set(4.6, 0, R1 - 1.0); scene.add(sofa);
 box(4.2, 0.9, 1.5, '#4c6e8f', 0, 0.55, 0, sofa);                                // base
 box(4.2, 1.2, 0.4, '#45667f', 0, 1.3, 0.6, sofa);                               // back
 for (const x of [-2.0, 2.0]) box(0.35, 1.25, 1.5, '#45667f', x, 0.85, 0, sofa); // arms
@@ -741,9 +749,9 @@ const rankTex = canvasTex(768, 400, (g, w, h) => {
   g.fillStyle = '#7cf3c8'; g.font = 'bold 34px ui-monospace, monospace'; g.fillText('PEAK RANKS', 34, 58);
   g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(34, 76, w - 68, 2);
   games.forEach((gm, i) => {
-    const y = 132 + i * 68, c = rankColor(gm.peak, gm.color);
+    const y = 128 + i * 60, c = rankColor(gm.peak, gm.color);
     g.fillStyle = c; g.save(); g.translate(56, y - 10); g.rotate(Math.PI / 4); g.fillRect(-14, -14, 28, 28); g.restore();
-    g.fillStyle = '#e8e6f0'; g.font = '600 30px system-ui, sans-serif'; g.fillText(gm.name, 96, y);
+    g.fillStyle = '#e8e6f0'; g.font = '600 28px system-ui, sans-serif'; g.fillText(gm.name, 96, y);
     g.fillStyle = c; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'right'; g.fillText(gm.peak, w - 34, y); g.textAlign = 'left';
   });
 });
@@ -956,7 +964,7 @@ const focus = {
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
-let fly = null, panelOpen = false, viewShift = 0;
+let fly = null, panelOpen = false, viewShift = 0, lookBack = null;
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 function flyTo(pos, target, dur = 1.2, done) {
   controls.enabled = false;
@@ -964,6 +972,7 @@ function flyTo(pos, target, dur = 1.2, done) {
 }
 function openSection(id) {
   const s = sections[id]; if (!s) return;
+  if (!panelOpen && controls.enabled) lookBack = controls.target.clone();
   panelOpen = true;
   panel.classList.toggle('wide', !!s.wide);
   panelBody.innerHTML = `<h2>${s.title}</h2>${s.html}`;
@@ -978,7 +987,7 @@ function openSection(id) {
 function closeSection() {
   if (!panelOpen) return;
   panel.classList.remove('open'); panelOpen = false;
-  flyTo(HOME.pos, HOME.target, 1.2, () => (controls.enabled = true));
+  flyTo(HOME.pos, lookBack || HOME.target, 1.2, () => (controls.enabled = true));
 }
 document.getElementById('close').onclick = closeSection;
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSection(); });
