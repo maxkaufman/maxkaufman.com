@@ -853,6 +853,26 @@ function wireHealth() {
 
 // ---------------- Lifting (data from lift-data.js, from Hevy) ----------------
 const L = window.LIFTS;
+// Lifting calendar: last 52 weeks, orange like the bench chart
+function lHeatmap() {
+  const by = Object.fromEntries((L.days || []).map(d => [d[0], d]));
+  const last = new Date(L.updated + 'T12:00'), end = new Date(last); end.setDate(end.getDate() + (6 - end.getDay()));
+  const start = new Date(end.getTime() - 53 * 7 * 864e5 + 864e5); start.setDate(start.getDate() - start.getDay());
+  const steps = ['rgba(255,255,255,.06)', '#5a2f22', '#9a4a30', '#d8683f', '#ff8a5b'];
+  const lvl = m => !m ? 0 : m < 25 ? 1 : m < 40 ? 2 : m < 60 ? 3 : 4;
+  const C = 12, G = 3; let x = 0, cells = '', months = '', lastM = -1, n = 0;
+  for (let w = new Date(start); w <= end; w.setDate(w.getDate() + 7), x++) for (let d = 0; d < 7; d++) {
+    const day = new Date(w); day.setDate(day.getDate() + d); if (day > last) continue;
+    const key = day.toISOString().slice(0, 10), v = by[key]; if (v) n++;
+    const kind = v && v[2] !== 'Legs' ? v[2] : 'Lifting';
+    cells += `<rect x="${x * (C + G) + 26}" y="${d * (C + G) + 16}" width="${C}" height="${C}" rx="2" fill="${steps[lvl(v?.[1])]}" data-tip="${fmtD(key)} · ${v ? `🏋️ ${kind} · ${v[1]} min` : 'rest day'}"/>`;
+    if (d === 0 && day.getMonth() !== lastM && day.getDate() <= 7) { lastM = day.getMonth(); months += `<text x="${x * (C + G) + 26}" y="10" fill="#a9a3b5" font-size="10">${day.toLocaleDateString('en-US', { month: 'short' })}</text>`; }
+  }
+  const dl = ['Mon', 'Wed', 'Fri'].map((t, i) => `<text x="0" y="${(i * 2 + 1) * (C + G) + 26}" fill="#a9a3b5" font-size="10">${t}</text>`).join('');
+  return `<div class="h-h3">Last 12 months, day by day · ${n} lifting days</div>
+    <div class="h-heat"><svg viewBox="0 0 ${x * (C + G) + 26} ${7 * (C + G) + 16}" role="img" aria-label="Lifting calendar">${months}${dl}${cells}</svg>
+    <div class="h-legend">less ${steps.map(c => `<i style="background:${c}"></i>`).join('')} more <span style="margin-left:8px">(minutes per day)</span></div></div>`;
+}
 function renderLifting() {
   if (!L) return '<p>No lifting data yet.</p>';
   const b = L.bench, ms = b.monthly, W = 640, Ht = 170, P = 30;
@@ -872,6 +892,7 @@ function renderLifting() {
       <div><small>Bench press · 1-rep max</small><b>${b.pr}<span> lb</span></b><em>${fmtD(b.prDate)} · ${b.sessions} bench sessions logged</em></div>
       <div class="l-miles">${b.milestones.map(([d, w]) => `<span><b>${w}</b>${new Date(d + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>`).join('<i>→</i>')}</div>
     </div>
+    ${lHeatmap()}
     <div class="h-h3">Bench, month by month</div>
     <svg class="l-chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Bench press progress">${grid}
       <path d="${line} L${xs(ms.length - 1)} ${Ht - 22} L${P} ${Ht - 22}Z" fill="url(#lg)" opacity=".35"/>
