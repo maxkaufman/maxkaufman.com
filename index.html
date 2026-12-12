@@ -13,9 +13,7 @@
   canvas { display: block; touch-action: none; }
   .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
     align-items: center; padding: 24px 30px; pointer-events: none; }
-  .brand { padding: 10px 16px; border-radius: 14px; background: rgba(10,10,18,.45); backdrop-filter: blur(10px); font-weight: 800; font-size: 18px; letter-spacing: -.01em; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
-  .brand small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
-  nav { pointer-events: auto; display: flex; gap: 6px; }
+  nav { pointer-events: auto; display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   nav button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: var(--fg);
     padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer;
     backdrop-filter: blur(8px); transition: background .2s; }
@@ -201,8 +199,6 @@
     pointer-events: none; font-size: 14px; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
   .error { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 40px; color: var(--muted); }
-  body.day .brand { color: #1d1a24; text-shadow: none; background: rgba(255,255,255,.6); }
-  body.day .brand small { color: #6b6474; }
   body.day nav button { color: #1d1a24; background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.08); }
   body.day nav button:hover { background: rgba(0,0,0,.12); }
   @media (max-width: 640px) {
@@ -222,7 +218,6 @@
 </head>
 <body>
 <div class="top">
-  <div class="brand">Max Kaufman<small>welcome to my room — click around</small></div>
   <nav>
     <button data-open="gaming">gaming</button>
     <button data-open="health">running</button>
