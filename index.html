@@ -227,6 +227,7 @@
 </style>
 <script src="health-data.js"></script>
 <script src="lift-data.js"></script>
+<script src="sleep-data.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -240,6 +241,7 @@
     <button data-open="gaming">gaming</button>
     <button data-open="health">running</button>
     <button data-open="lifting">lifting</button>
+    <button data-open="sleep">sleep</button>
     <button data-open="travel">travel</button>
     <button data-open="lived">lived</button>
     <button data-open="projects">projects</button>
@@ -867,7 +869,7 @@ function renderHealth() {
     <div class="h-h3">Personal records</div>
     <div class="h-cards">${pr}</div>
     ${hVo2()}
-    <p class="h-note">Synced ${fmtD(H.updated)}. Workouts only: no heart rate, sleep, GPS or locations are published.</p>
+    <p class="h-note">Synced ${fmtD(H.updated)}. Workouts only: no heart rate, GPS or locations are published.</p>
     <div class="h-tip" id="hTip"></div>`;
 }
 function wireHealth() {
@@ -879,6 +881,96 @@ function wireHealth() {
     n.addEventListener('pointermove', e => { tipEl.style.left = e.clientX + 'px'; tipEl.style.top = e.clientY + 'px'; });
     n.addEventListener('pointerleave', () => (tipEl.style.opacity = 0));
   });
+}
+
+// ---------------- Sleep (data from sleep-data.js, from Garmin) ----------------
+// nights: [date (morning), bed 'HH:MM', wake 'HH:MM', total min, deep, light, rem, awake (min), score]
+const S = window.SLEEP;
+const hm = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
+const clockMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const bedMin = t => { const v = clockMin(t); return v < 12 * 60 ? v + 1440 : v; };   // minutes after midnight the evening before
+const fmtClock = v => { v = ((Math.round(v) % 1440) + 1440) % 1440; const h = Math.floor(v / 60), m = v % 60; return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+function sHeatmap(N) {
+  const by = Object.fromEntries(N.map(n => [n[0], n]));
+  const last = new Date(S.updated + 'T12:00'), end = new Date(last); end.setDate(end.getDate() + (6 - end.getDay()));
+  const start = new Date(end.getTime() - 53 * 7 * 864e5 + 864e5); start.setDate(start.getDate() - start.getDay());
+  const steps = ['rgba(255,255,255,.06)', '#3b2f6b', '#5a46a6', '#8069e0', '#b9a8ff'];
+  const lvl = m => !m ? 0 : m < 360 ? 1 : m < 420 ? 2 : m < 480 ? 3 : 4;
+  const C = 12, G = 3; let x = 0, cells = '', months = '', lastM = -1;
+  for (let w = new Date(start); w <= end; w.setDate(w.getDate() + 7), x++) for (let d = 0; d < 7; d++) {
+    const day = new Date(w); day.setDate(day.getDate() + d); if (day > last) continue;
+    const key = day.toISOString().slice(0, 10), v = by[key];
+    cells += `<rect x="${x * (C + G) + 26}" y="${d * (C + G) + 16}" width="${C}" height="${C}" rx="2" fill="${steps[lvl(v?.[3])]}" data-tip="${fmtD(key)} · ${v ? `${hm(v[3])} asleep${v[8] ? ' · score ' + v[8] : ''} · ${fmtClock(clockMin(v[1]))} → ${fmtClock(clockMin(v[2]))}` : 'no data'}"/>`;
+    if (d === 0 && day.getMonth() !== lastM && day.getDate() <= 7) { lastM = day.getMonth(); months += `<text x="${x * (C + G) + 26}" y="10" fill="#a9a3b5" font-size="10">${day.toLocaleDateString('en-US', { month: 'short' })}</text>`; }
+  }
+  const dl = ['Mon', 'Wed', 'Fri'].map((t, i) => `<text x="0" y="${(i * 2 + 1) * (C + G) + 26}" fill="#a9a3b5" font-size="10">${t}</text>`).join('');
+  return `<div class="h-heat"><svg viewBox="0 0 ${x * (C + G) + 26} ${7 * (C + G) + 16}" role="img" aria-label="Sleep calendar">${months}${dl}${cells}</svg>
+    <div class="h-legend">under 6h ${steps.slice(1).map(c => `<i style="background:${c}"></i>`).join('')} 8h+ <span style="margin-left:8px">(hours asleep, by the morning you woke up)</span></div></div>`;
+}
+function renderSleep() {
+  if (!S || !S.nights?.length) return '<p>No sleep data yet.</p>';
+  const N = S.nights, yr = N.filter(n => n[0] > new Date(new Date(S.updated) - 365 * 864e5).toISOString().slice(0, 10));
+  const scored = yr.filter(n => n[8]);
+  // monthly averages for the charts
+  const byM = {}; for (const n of N) (byM[n[0].slice(0, 7)] ||= []).push(n);
+  const M = Object.entries(byM).filter(([, a]) => a.length >= 5).map(([m, a]) => ({ m, n: a.length, tot: avg(a.map(x => x[3])),
+    deep: avg(a.map(x => x[4])), light: avg(a.map(x => x[5])), rem: avg(a.map(x => x[6])), awake: avg(a.map(x => x[7])),
+    score: avg(a.filter(x => x[8]).map(x => x[8])) || null, bed: avg(a.map(x => bedMin(x[1]))), wake: avg(a.map(x => clockMin(x[2]))) }));
+  const W = 640, P = 40, R = 14, bw = (W - P - R) / M.length;
+  const mx = i => P + i * bw + bw / 2, mLbl = (i, y) => M[i].m.endsWith('-01') || i === 0 ? `<text x="${mx(i)}" y="${y}" fill="#a9a3b5" font-size="10" text-anchor="middle">${new Date(M[i].m + '-15').toLocaleDateString('en-US', { month: 'short' })} '${M[i].m.slice(2, 4)}</text>` : '';
+  // 1) stages, stacked bars (hours)
+  const H1 = 200, top = 10, y1 = h => H1 - 24 - h / 600 * (H1 - 24 - top);
+  const cols = [['deep', '#4b3bb5', 'Deep'], ['light', '#8a7cf0', 'Light'], ['rem', '#c3a6ff', 'REM'], ['awake', '#f2a65a', 'Awake']];
+  let bars = ''; M.forEach((d, i) => { let acc = 0; for (const [k, c, l] of cols) { const h0 = y1(acc), h1 = y1(acc + d[k]); acc += d[k];
+    bars += `<rect x="${mx(i) - bw * .36}" y="${h1}" width="${bw * .72}" height="${Math.max(0, h0 - h1)}" fill="${c}" data-tip="${new Date(d.m + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · ${l} ${hm(d[k])} a night"/>`; } });
+  const g1 = [0, 2, 4, 6, 8, 10].map(h => `<line x1="${P}" x2="${W - R}" y1="${y1(h * 60)}" y2="${y1(h * 60)}" stroke="rgba(255,255,255,.07)"/><text x="${P - 8}" y="${y1(h * 60) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${h}h</text>`).join('');
+  // 2) bedtime → wake window (clock), with score
+  const H2 = 220, c0 = 21 * 60, c1 = 34.5 * 60, y2 = v => 12 + (v - c0) / (c1 - c0) * (H2 - 36);
+  const win = M.map((d, i) => `<rect x="${mx(i) - bw * .3}" y="${y2(d.bed)}" width="${bw * .6}" height="${y2(d.wake + 1440) - y2(d.bed)}" rx="3" fill="#8069e0" opacity=".75"
+      data-tip="${new Date(d.m + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · asleep ${fmtClock(d.bed)} → up ${fmtClock(d.wake)}${d.score ? ' · avg score ' + Math.round(d.score) : ''}"/>`).join('');
+  const g2 = [22, 24, 26, 28, 30, 32, 34].map(h => `<line x1="${P}" x2="${W - R}" y1="${y2(h * 60)}" y2="${y2(h * 60)}" stroke="rgba(255,255,255,.07)"/><text x="${P - 8}" y="${y2(h * 60) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${fmtClock(h * 60).replace(':00', '')}</text>`).join('');
+  // 3) score per night, with a 14-night rolling average
+  const sc = N.filter(n => n[8]), H3 = 170, s0 = 40, s1 = 100, t0 = +new Date(sc[0]?.[0] || N[0][0]), t1 = +new Date(N[N.length - 1][0]);
+  const x3 = d => P + (new Date(d) - t0) / (t1 - t0) * (W - P - R), y3 = v => H3 - 22 - (v - s0) / (s1 - s0) * (H3 - 36);
+  const roll = sc.map((n, i) => { const w = sc.slice(Math.max(0, i - 13), i + 1); return [n[0], avg(w.map(x => x[8]))]; });
+  const sDots = sc.map(n => `<circle cx="${x3(n[0]).toFixed(1)}" cy="${y3(n[8]).toFixed(1)}" r="2" fill="#b9a8ff" opacity=".35"/>`).join('');
+  const sLine = roll.map((p, i) => `${i ? 'L' : 'M'}${x3(p[0]).toFixed(1)} ${y3(p[1]).toFixed(1)}`).join(' ');
+  const sHit = roll.filter((_, i) => i % 3 === 0).map(p => `<circle cx="${x3(p[0])}" cy="${y3(p[1])}" r="6" fill="transparent" data-tip="${fmtD(p[0])} · 2-week average score ${Math.round(p[1])}"/>`).join('');
+  const g3 = [50, 60, 70, 80, 90, 100].map(v => `<line x1="${P}" x2="${W - R}" y1="${y3(v)}" y2="${y3(v)}" stroke="rgba(255,255,255,.07)"/><text x="${P - 8}" y="${y3(v) + 4}" fill="#a9a3b5" font-size="10" text-anchor="end">${v}</text>`).join('');
+  const yTicks = []; for (let d = new Date(new Date(t0).getFullYear(), 0, 15); +d <= t1; d.setMonth(d.getMonth() + 3)) if (+d >= t0)
+    yTicks.push(`<text x="${x3(d.toISOString().slice(0, 10))}" y="${H3 - 4}" fill="#a9a3b5" font-size="10" text-anchor="middle">${d.toLocaleDateString('en-US', { month: 'short' })} '${String(d.getFullYear()).slice(2)}</text>`);
+  // records
+  const longest = N.reduce((a, b) => b[3] > a[3] ? b : a), best = sc.length ? sc.reduce((a, b) => b[8] > a[8] ? b : a) : null;
+  let run = 0, streak = 0; for (const n of N) { run = n[3] >= 420 ? run + 1 : 0; streak = Math.max(streak, run); }
+  return `
+    <div class="h-src"><span><i style="background:#8069e0"></i>Garmin · ${fmtN(N.length)} nights tracked since ${fmtD(N[0][0]).replace(/ \d+,/, '')}</span></div>
+    <div class="h-tiles">
+      <div class="h-tile"><b>${hm(avg(yr.map(n => n[3])))}</b><small>average night (last 12 months)</small></div>
+      <div class="h-tile"><b>${scored.length ? Math.round(avg(scored.map(n => n[8]))) : '—'}</b><small>average sleep score</small></div>
+      <div class="h-tile"><b>${fmtClock(avg(yr.map(n => bedMin(n[1]))))}</b><small>typical bedtime</small></div>
+      <div class="h-tile"><b>${fmtClock(avg(yr.map(n => clockMin(n[2]))))}</b><small>typical wake-up</small></div>
+    </div>
+    <div class="h-h3">Last 12 months, night by night</div>
+    ${sHeatmap(N)}
+    <div class="h-h3">Sleep score</div>
+    <svg class="l-chart" viewBox="0 0 ${W} ${H3}" role="img" aria-label="Sleep score history">${g3}${sDots}
+      <path d="${sLine}" fill="none" stroke="#b9a8ff" stroke-width="2.4" stroke-linejoin="round"/>${sHit}${yTicks.join('')}</svg>
+    <p class="h-note" style="margin-top:4px">Dots are single nights; the line is a two-week average.</p>
+    <div class="h-h3">Sleep stages, average night by month</div>
+    <svg class="l-chart" viewBox="0 0 ${W} ${H1}" role="img" aria-label="Sleep stages by month">${g1}${bars}${M.map((_, i) => mLbl(i, H1 - 6)).join('')}</svg>
+    <div class="h-legend" style="margin:2px 0 0">${cols.map(([, c, l]) => `<i style="background:${c}"></i>${l}&nbsp;&nbsp;`).join('')}</div>
+    <div class="h-h3">When I sleep, average by month</div>
+    <svg class="l-chart" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Bedtime and wake time by month">${g2}${win}${M.map((_, i) => mLbl(i, H2 - 6)).join('')}</svg>
+    <div class="h-h3">Records</div>
+    <div class="h-cards">
+      <div class="h-card"><small>Longest night</small><b>${hm(longest[3])}</b><em>${fmtD(longest[0])}</em></div>
+      ${best ? `<div class="h-card"><small>Best sleep score</small><b>${best[8]}</b><em>${fmtD(best[0])}</em></div>` : ''}
+      <div class="h-card"><small>Longest 7h+ streak</small><b>${streak} nights</b><em>in a row</em></div>
+      <div class="h-card"><small>Nights tracked</small><b>${fmtN(N.length)}</b><em>${fmtD(N[0][0])} on</em></div>
+    </div>
+    <p class="h-note">From my Garmin watch, synced ${fmtD(S.updated)}. Times, stages and scores only: no heart rate, breathing or HRV.</p>
+    <div class="h-tip" id="hTip"></div>`;
 }
 
 // ---------------- Lifting (data from lift-data.js, from Hevy) ----------------
@@ -968,6 +1060,7 @@ const sections = {
     ${statesHtml()}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
   health: { title: 'Running, biking & swimming', wide: true, after: wireHealth, get html() { return renderHealth(); } },
+  sleep: { title: 'Sleep', wide: true, after: wireLifting, get html() { return renderSleep(); } },
   lifting: { title: 'Lifting', wide: true, after: wireLifting, get html() { return renderLifting(); } },
   projects: { title: 'Projects', html: `
     <p>Things I've built.</p>
@@ -1114,19 +1207,23 @@ add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.45), new THREE.MeshStandardMa
 // Ceiling light
 const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4dd', emissiveIntensity: .6 });
 add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), RC, 6.42, RC);
-// Lounge corner in the new space: sofa against the front wall, side table, floor rug
-const sofa = new THREE.Group(); sofa.position.set(4.6, 0, R1 - 1.0); scene.add(sofa);
-const sofaOld = new THREE.Group(); sofa.add(sofaOld);
-box(4.2, 0.9, 1.5, '#4c6e8f', 0, 0.55, 0, sofaOld);                                // base
-box(4.2, 1.2, 0.4, '#45667f', 0, 1.3, 0.6, sofaOld);                               // back
-for (const x of [-2.0, 2.0]) box(0.35, 1.25, 1.5, '#45667f', x, 0.85, 0, sofaOld); // arms
-for (const x of [-0.95, 0.95]) box(1.85, 0.25, 1.15, '#5a7fa3', x, 1.12, -0.1, sofaOld); // cushions
-box(0.9, 0.7, 0.25, '#f2c14e', -1.3, 1.45, 0.3, sofaOld); box(0.8, 0.65, 0.25, '#e76f51', 1.35, 1.43, 0.3, sofaOld); // pillows
-box(4.0, 0.2, 1.3, '#2e2a26', 0, 0.1, 0, sofaOld);                                 // feet
+// Sleep corner: bed against the front wall (opens the Sleep panel), nightstand beside it
+const bed = interactive(new THREE.Group(), 'sleep', '🛏️ Sleep'); bed.position.set(4.6, 0, R1 - 2.45); scene.add(bed);
+box(3.0, 0.45, 4.3, '#5b4330', 0, 0.32, 0, bed);                                    // frame
+for (const x of [-1.35, 1.35]) for (const z of [-2.0, 2.0]) box(0.18, 0.12, 0.18, '#3f2e21', x, 0.06, z, bed); // feet
+box(3.1, 1.9, 0.18, '#6b4f39', 0, 1.05, 2.15, bed);                                 // headboard
+box(2.9, 0.4, 4.1, '#f3efe6', 0, 0.74, -0.05, bed);                                 // mattress
+box(2.94, 0.12, 2.9, '#3f6fa8', 0, 0.98, -0.65, bed);                               // duvet
+box(2.96, 0.3, 0.5, '#3f6fa8', 0, 0.86, -2.0, bed);                                 // duvet fold at the foot
+box(2.92, 0.08, 0.4, '#e9e3d6', 0, 1.06, 0.82, bed);                                // turned-down sheet
+for (const x of [-0.72, 0.72]) {
+  const pil = box(1.2, 0.26, 0.62, '#fbf8f2', x, 1.07, 1.55, bed); pil.rotation.x = -0.18; // pillows
+}
 const sideOld = new THREE.Group(); scene.add(sideOld);
-cyl(0.45, 0.45, 0.08, '#8a5a3b', 7.4, 1.0, R1 - 1.0, sideOld); cyl(0.07, 0.07, 1.0, '#6b4429', 7.4, 0.5, R1 - 1.0, sideOld); // side table
-model('loungeSofa', { parent: sofa, size: [4.4, 1.7, 1.7], rotY: Math.PI, old: sofaOld });
-model('sideTable', { at: [7.4, 0, R1 - 1.0], size: [1.0, 1.05, 0.9], rotY: Math.PI, old: sideOld });
+box(0.9, 0.9, 0.8, '#8a5a3b', 6.75, 0.45, R1 - 0.75, sideOld);                     // nightstand
+box(0.7, 0.04, 0.05, '#e8b84a', 6.75, 0.62, R1 - 1.16, sideOld);
+cyl(0.16, 0.2, 0.08, '#333', 6.75, 0.94, R1 - 0.75, sideOld); cyl(0.03, 0.03, 0.4, '#333', 6.75, 1.16, R1 - 0.75, sideOld); // lamp
+cyl(0.28, 0.2, 0.32, '#f6e7c8', 6.75, 1.46, R1 - 0.75, sideOld, { emissive: '#ffd89a', emissiveIntensity: .35 });
 box(5.2, 0.03, 3.0, '#d9c7a7', 4.6, 0.02, R1 - 2.6);                            // rug
 cyl(2.6, 2.6, 0.04, '#c4554d', 0.6, 0.02, 0.6);                    // rug
 cyl(2.1, 2.1, 0.045, '#e8a87c', 0.6, 0.025, 0.6);
@@ -1457,14 +1554,7 @@ for (const z of [-0.12, 0.12]) {
 const tail = box(0.7, 0.1, 0.1, fur, -0.7, 0.12, 0.15, catBody); tail.rotation.y = -0.5;
 const catOld = new THREE.Group(); while (catBody.children.length) catOld.add(catBody.children[0]); catBody.add(catOld);
 let catAnim = null;
-model('cat', { parent: catBody, height: 0.95, rotY: Math.PI / 2, old: catOld, onload: (p, m, g) => {
-  const mixer = new THREE.AnimationMixer(m); mixers.push(mixer);
-  const clip = n => g.animations.find(a => a.name.endsWith('|' + n));
-  const idle = mixer.clipAction(clip('Idle')); idle.play();
-  catAnim = { mixer, idle, hop: mixer.clipAction(clip('Jump')), yes: mixer.clipAction(clip('Yes')) };
-  for (const a of [catAnim.hop, catAnim.yes]) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = false; }
-  mixer.addEventListener('finished', () => idle.reset().fadeIn(0.25).play());
-} });
+model('cat', { parent: catBody, at: [0.15, 0, 0], height: 0.95, rotY: Math.PI / 2, old: catOld }); // full-body sitting tabby
 const zzz = new THREE.Group(); cat.add(zzz);
 
 // ---------------- Lights & day/night ----------------
@@ -1511,6 +1601,7 @@ const focus = {
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
   health:   { pos: new THREE.Vector3(4.4, 3.4, 1.6), target: new THREE.Vector3(8.1, 1.4, -2.5) },
+  sleep:    { pos: new THREE.Vector3(1.2, 4.2, 2.2), target: new THREE.Vector3(4.6, 0.8, 6.9) },
   lifting:  { pos: new THREE.Vector3(2.8, 3.9, 2.2), target: new THREE.Vector3(-2.0, 1.3, 5.6) },
   lived:    { pos: new THREE.Vector3(-2.3, 3.4, 2.4), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
