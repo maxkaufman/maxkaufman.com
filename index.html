@@ -901,7 +901,7 @@ function interactive(group, id, label, action) {
 // ---------------- Room shell ----------------
 const R0 = -5.4, R1 = 9.4, RS = R1 - R0, RC = (R0 + R1) / 2;          // room extents
 box(RS + 0.3, 0.4, RS + 0.3, '#b98a5e', RC, -0.2, RC);                 // floor
-box(RS + 0.6, 6.7, 0.3, '#e9dfd2', RC, 3.3, -5.25);                 // back wall
+box(RS + 0.6, 6.7, 0.3, '#e9dfd2', RC, 3.3, -5.25).castShadow = false; // back wall (lets window light in)
 box(0.3, 6.7, RS + 0.6, '#e3d6c6', -5.25, 3.3, RC);                 // left wall
 box(RS, 0.35, 0.36, '#cbbba8', RC, 0.18, -5.05);               // skirting
 box(0.36, 0.35, RS, '#cbbba8', -5.05, 0.18, RC);
@@ -1087,12 +1087,12 @@ posterArt.rotation.y = Math.PI / 2; posterArt.position.x = 0.045; poster.add(pos
 const win = interactive(new THREE.Group(), 'window', '🌗 Day / night');
 win.position.set(-2.4, 3.5, -5.08); scene.add(win);
 const skyMat = new THREE.MeshBasicMaterial({ color: '#9fd4ff', toneMapped: false });
-add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), skyMat), 0, 0, 0, win);
+add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), skyMat), 0, 0, 0, win).castShadow = false;
 const orbMat = new THREE.MeshBasicMaterial({ color: '#ffe680', toneMapped: false });
-const orb = add(new THREE.Mesh(new THREE.CircleGeometry(0.24, 32), orbMat), -0.5, 0.42, 0.01, win);
+const orb = add(new THREE.Mesh(new THREE.CircleGeometry(0.24, 32), orbMat), -0.5, 0.42, 0.01, win); orb.castShadow = false;
 const stars = new THREE.Group(); win.add(stars);
 for (let i = 0; i < 18; i++) add(new THREE.Mesh(new THREE.CircleGeometry(0.018, 6), new THREE.MeshBasicMaterial({ color: '#fff' })),
-  (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.7, 0.01, stars);
+  (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.7, 0.01, stars).castShadow = false;
 const frame = '#f7f4ef';
 box(2.4, 0.14, 0.2, frame, 0, 1.0, 0.08, win); box(2.4, 0.14, 0.2, frame, 0, -1.0, 0.08, win);
 box(0.14, 2.1, 0.2, frame, -1.15, 0, 0.08, win); box(0.14, 2.1, 0.2, frame, 1.15, 0, 0.08, win);
@@ -1198,10 +1198,15 @@ const zzz = new THREE.Group(); cat.add(zzz);
 // ---------------- Lights & day/night ----------------
 const hemi = new THREE.HemisphereLight('#fff6e8', '#6b5444', 1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1dc', 2.2);
-sun.position.set(8, 13, 6); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
-Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 });
+sun.position.set(2, 14, 4);   // soft overall fill from above; no shadows (they pointed the wrong way)
 scene.add(sun);
+// The only shadow-casting light: sunlight coming in through the window on the back wall
+const windowSun = new THREE.SpotLight('#fff1dc', 4, 40, 0.125, 0.35, 0);
+windowSun.position.set(-3.4, 8.5, -12);
+windowSun.target.position.set(-1.7, 0, -0.2); scene.add(windowSun.target);
+windowSun.castShadow = true; windowSun.shadow.mapSize.set(1024, 1024); windowSun.shadow.bias = -0.0008;
+windowSun.shadow.camera.near = 4; windowSun.shadow.camera.far = 30;
+scene.add(windowSun);
 
 let isDay = true, lampOn = false;
 function setLamp(on) { lampOn = on; lampLight.intensity = on ? (isDay ? 6 : 14) : 0; shadeMat.emissiveIntensity = on ? 1.2 : 0; }
@@ -1210,7 +1215,8 @@ function setDay(day) {
   document.body.classList.toggle('day', day);
   scene.background = new THREE.Color(day ? '#e8e1d6' : '#0b0b14');
   hemi.intensity = day ? 1.1 : 0.18;
-  sun.intensity = day ? 2.2 : 0.25;
+  sun.intensity = day ? 1.5 : 0.2;
+  windowSun.intensity = day ? 4 : 0.6; windowSun.color.set(day ? '#fff1dc' : '#8fa8ff');
   sun.color.set(day ? '#fff1dc' : '#8fa8ff');
   skyMat.color.set(day ? '#9fd4ff' : '#16204a');
   orbMat.color.set(day ? '#ffe680' : '#f1f1ff');
