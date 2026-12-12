@@ -95,6 +95,22 @@
   .contact small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .contact .arr { position: relative; margin-left: auto; font-size: 18px; color: var(--muted); transition: transform .25s, color .25s; }
   .contact:hover .arr { transform: translate(3px, -3px); color: #fff; }
+  .tl { position: relative; margin: 20px 0 0 6px; padding-left: 28px; }
+  .tl::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 10px; width: 2px; border-radius: 2px;
+    background: linear-gradient(var(--accent), rgba(124,243,200,.08)); }
+  .tl-item { position: relative; margin-bottom: 20px; opacity: 0; transform: translateY(10px); animation: tlIn .55s var(--d) cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes tlIn { to { opacity: 1; transform: none; } }
+  .tl-dot { position: absolute; left: -28px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #0b0b14; border: 2px solid var(--accent); }
+  .tl-item.now .tl-dot { background: var(--accent); animation: tlPulse 2s infinite; }
+  @keyframes tlPulse { 0% { box-shadow: 0 0 0 0 rgba(124,243,200,.6); } 70% { box-shadow: 0 0 0 11px rgba(124,243,200,0); } 100% { box-shadow: 0 0 0 0 rgba(124,243,200,0); } }
+  .tl-years { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 7px; }
+  .tl-dur { color: var(--muted); font-weight: 500; letter-spacing: .04em; }
+  .tl-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 13px 15px; transition: border-color .2s, transform .2s; }
+  .tl-card:hover { border-color: rgba(124,243,200,.4); transform: translateX(3px); }
+  .tl-item.now .tl-card { border-color: rgba(124,243,200,.35); background: rgba(124,243,200,.06); }
+  .tl-card b { display: block; font-size: 17px; letter-spacing: -.01em; }
+  .tl-card span { color: var(--muted); font-size: 13px; }
+  .tl-card p { margin: 7px 0 0; font-size: 14px; }
   .todo { font-size: 12px; color: var(--muted); border-top: 1px dashed rgba(255,255,255,.15); padding-top: 12px; margin-top: 18px; }
   .toast { position: fixed; left: 50%; top: 90px; transform: translateX(-50%) translateY(-10px); background: #fff;
     color: #111; font-weight: 600; padding: 9px 18px; border-radius: 999px; opacity: 0; transition: all .3s;
@@ -122,11 +138,10 @@
 <div class="top">
   <div class="brand">Max Kaufman<small>welcome to my room — click around</small></div>
   <nav>
-    <button data-open="about">about</button>
     <button data-open="gaming">gaming</button>
     <button data-open="travel">travel</button>
+    <button data-open="lived">lived</button>
     <button data-open="projects">projects</button>
-    <button data-open="writing">writing</button>
     <button data-open="contact">contact</button>
   </nav>
 </div>
@@ -445,7 +460,23 @@ async function drawMap() {
   cv.addEventListener('gesturechange', e => { e.preventDefault(); st.zoom = st.zoomTo = clampZ(g0 * e.scale); });
 }
 
+// Places I've lived, newest first. Leave `to` empty ('') for where you live now.
+const homes = [];
+function renderHomes() {
+  if (!homes.length) return '<p class="todo">Timeline coming soon.</p>';
+  const yrs = h => { const end = h.to || new Date().getFullYear(); const n = end - h.from; return n < 1 ? '<1 yr' : `${n} yr${n > 1 ? 's' : ''}`; };
+  const cities = new Set(homes.map(h => h.city)).size;
+  return `<div class="stat">${cities} <span style="font-size:16px;font-weight:500;color:var(--muted)">places called home</span></div>
+    <div class="tl">${homes.map((h, i) => `
+      <div class="tl-item ${h.to ? '' : 'now'}" style="--d:${i * 90}ms">
+        <div class="tl-dot"></div>
+        <div class="tl-years">${h.from}${h.to === h.from ? '' : ` – ${h.to || 'Now'}`}<span class="tl-dur">${yrs(h)}</span></div>
+        <div class="tl-card"><b>${h.city}</b><span>${h.region || ''}</span>${h.note ? `<p>${h.note}</p>` : ''}</div>
+      </div>`).join('')}</div>`;
+}
+
 const sections = {
+  lived: { title: "Where I've lived", get html() { return renderHomes(); } },
   travel: { title: 'Travel', wide: true, after: drawMap, get html() { return `
     <div class="stat">${visited.length} <span style="font-size:16px;font-weight:500;color:var(--muted)">countries visited</span></div>
     <div class="globe-wrap">
@@ -459,21 +490,11 @@ const sections = {
     ${visited.length ? `<div class="hist">${[...visited].sort().map(c => `<div class="chip" data-country="${c}">${c}</div>`).join('')}</div>` : '<p class="todo">No countries added yet.</p>'}
     ${statesHtml()}`; } },
   gaming: { title: 'Gaming', get html() { return renderGaming(); } },
-  about: { title: 'About', html: `
-    <p>Hey, I'm Max 👋</p>
-    <p>A short intro goes here: what you do, what you're into, and what you're building right now.</p>
-    <div class="card"><b>Currently</b><span>Building this website.</span></div>
-    <div class="card"><b>Based in</b><span>Somewhere on Earth.</span></div>
-    <p class="todo">Edit the <code>sections</code> object in index.html to change this text.</p>` },
   projects: { title: 'Projects', html: `
     <div class="card"><b>maxkaufman.com</b><span>This room. Built with Three.js.</span></div>
     <div class="card"><b>Project two</b><span>One-line description and a link.</span></div>
     <div class="card"><b>Project three</b><span>One-line description and a link.</span></div>
     <p class="todo">Placeholder projects. Swap in your own.</p>` },
-  writing: { title: 'Writing', html: `
-    <div class="card"><b>Why I built a room instead of a homepage</b><span>Coming soon</span></div>
-    <div class="card"><b>Things I learned this year</b><span>Coming soon</span></div>
-    <p class="todo">Each book on the shelf could become a post.</p>` },
   contact: { title: 'Contact', html: `
     <p>Say hi. I read everything.</p>
     <div class="contacts">
@@ -631,8 +652,8 @@ for (let i = 0; i < 3; i++) {
   s.position.set(2.55, DESK_Y + 0.4, -4.45); s.userData.o = i / 3; scene.add(s); steam.push(s);
 }
 
-// ---------------- Bookshelf → writing ----------------
-const shelf = interactive(new THREE.Group(), 'writing', '📚 Writing');
+// ---------------- Bookshelf (decor) ----------------
+const shelf = new THREE.Group();
 shelf.position.set(-4.6, 0, -1.4); scene.add(shelf);
 const wood = '#6b4a33';
 box(0.08, 3.6, 2.5, wood, -0.36, 1.8, 0, shelf);
@@ -669,16 +690,21 @@ globeBall.rotation.z = 0.4;
 const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 8, 40, Math.PI), mat('#b08d57', { metalness: 0.6, roughness: 0.3 })), 0, 0.6, 0, globe);
 ring.rotation.set(0, Math.PI / 2, 0.4 + Math.PI / 2);
 
-// ---------------- Poster → about ----------------
-const poster = interactive(new THREE.Group(), 'about', '👋 About me');
+// ---------------- Poster → where I've lived ----------------
+const poster = interactive(new THREE.Group(), 'lived', "📍 Where I've lived");
 poster.position.set(-5.05, 3.5, 2.3); scene.add(poster);
 box(0.08, 2.2, 1.75, '#1c1c1c', 0, 0, 0, poster);
 const posterTex = canvasTex(360, 460, (g, w, h) => {
-  const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#6d28d9'); grd.addColorStop(1, '#14b8a6');
+  const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#1e3a5f'); grd.addColorStop(1, '#0f766e');
   g.fillStyle = grd; g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 40 + Math.random() * 80, 0, 7); g.fill(); }
-  g.fillStyle = '#fff'; g.font = '900 150px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('MK', w / 2, h / 2 + 30);
-  g.font = '600 26px system-ui, sans-serif'; g.fillText('about me →', w / 2, h - 50);
+  // dotted travel route with pins
+  const pts = [[70, 380], [150, 300], [110, 210], [230, 160], [290, 80]];
+  g.setLineDash([10, 10]); g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.55)';
+  g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]);
+  pts.forEach(([x, y], k) => { g.fillStyle = k === pts.length - 1 ? '#7cf3c8' : '#fff'; g.beginPath(); g.arc(x, y, k === pts.length - 1 ? 16 : 10, 0, 7); g.fill(); });
+  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.font = '900 64px system-ui, sans-serif'; g.fillText('HOME', w / 2, h - 62);
+  g.font = '600 22px system-ui, sans-serif'; g.fillText("where I've lived →", w / 2, h - 28);
 });
 const posterArt = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.0), new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.6 }));
 posterArt.rotation.y = Math.PI / 2; posterArt.position.x = 0.045; poster.add(posterArt);
@@ -784,8 +810,7 @@ const focus = {
   projects: { pos: new THREE.Vector3(3.2, 3.8, -1.6), target: new THREE.Vector3(2.9, 3.5, -5.0) },
   contact:  { pos: new THREE.Vector3(2.9, 4.2, -1.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
   travel:   { pos: new THREE.Vector3(-1.6, 4.6, -0.6), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
-  writing:  { pos: new THREE.Vector3(1.6, 2.8, -0.4), target: new THREE.Vector3(-4.6, 1.9, -1.4) },
-  about:    { pos: new THREE.Vector3(1.8, 3.6, 2.8), target: new THREE.Vector3(-5, 3.5, 2.3) },
+  lived:    { pos: new THREE.Vector3(1.8, 3.6, 2.8), target: new THREE.Vector3(-5, 3.5, 2.3) },
 };
 let fly = null, panelOpen = false, viewShift = 0;
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
