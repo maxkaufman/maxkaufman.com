@@ -15,10 +15,20 @@
   .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
     align-items: center; padding: 24px 30px; pointer-events: none; }
   nav { pointer-events: auto; display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-  nav button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: var(--fg);
-    padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer;
-    backdrop-filter: blur(8px); transition: background .2s; }
-  nav button:hover { background: rgba(255,255,255,.18); }
+  nav { gap: 8px; }
+  nav button { display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: rgba(18,16,28,.62); border: 1px solid rgba(255,255,255,.16); color: #fff;
+    padding: 8px 15px 8px 11px; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 600; letter-spacing: .01em;
+    backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    box-shadow: 0 4px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.12);
+    transition: transform .18s ease, background .18s, border-color .18s, box-shadow .18s; }
+  nav button .ic { font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  nav button:hover { transform: translateY(-2px); background: rgba(30,27,45,.8); border-color: var(--accent);
+    box-shadow: 0 8px 20px rgba(0,0,0,.35), 0 0 0 3px rgba(124,243,200,.18); }
+  nav button:active { transform: translateY(0) scale(.97); }
+  nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  nav button.on { background: var(--accent); color: #0c1a14; border-color: var(--accent);
+    box-shadow: 0 6px 18px rgba(124,243,200,.35); }
   .hint { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); font-size: 13px;
     color: var(--fg); background: rgba(0,0,0,.35); padding: 8px 16px; border-radius: 999px;
     backdrop-filter: blur(8px); pointer-events: none; transition: opacity .6s; white-space: nowrap; }
@@ -218,10 +228,16 @@
     pointer-events: none; font-size: 14px; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
   .error { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 40px; color: var(--muted); }
-  body.day nav button { color: #1d1a24; background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.08); }
-  body.day nav button:hover { background: rgba(0,0,0,.12); }
+  body.day nav button { color: #1d1a24; background: rgba(255,255,255,.82); border-color: rgba(0,0,0,.08);
+    box-shadow: 0 4px 14px rgba(60,40,20,.16), inset 0 1px 0 #fff; }
+  body.day nav button:hover { background: #fff; border-color: #1fae7f; box-shadow: 0 8px 20px rgba(60,40,20,.2), 0 0 0 3px rgba(31,174,127,.18); }
+  body.day nav button.on { background: #1d1a24; color: #fff; border-color: #1d1a24; }
   @media (max-width: 640px) {
-    .top { flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+    .top { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 0 0; }
+    nav { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin-left: 0; padding: 4px 14px 10px;
+      scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+    nav::-webkit-scrollbar { display: none; }
+    nav button { flex: none; }
     .panel { top: auto; height: 70vh; width: 100vw; border-left: none; border-top: 1px solid rgba(255,255,255,.1);
       border-radius: 18px 18px 0 0; transform: translateY(105%); }
   }
@@ -239,14 +255,14 @@
 <body>
 <div class="top">
   <nav>
-    <button data-open="gaming">gaming</button>
-    <button data-open="health">running</button>
-    <button data-open="lifting">lifting</button>
-    <button data-open="sleep">sleep</button>
-    <button data-open="travel">travel</button>
-    <button data-open="lived">lived</button>
-    <button data-open="projects">projects</button>
-    <button data-open="contact">contact</button>
+    <button data-open="gaming"><span class="ic">🎮</span>gaming</button>
+    <button data-open="health"><span class="ic">🏃</span>running</button>
+    <button data-open="lifting"><span class="ic">🏋️</span>lifting</button>
+    <button data-open="sleep"><span class="ic">😴</span>sleep</button>
+    <button data-open="travel"><span class="ic">✈️</span>travel</button>
+    <button data-open="lived"><span class="ic">🏠</span>lived</button>
+    <button data-open="projects"><span class="ic">🛠️</span>projects</button>
+    <button data-open="contact"><span class="ic">💬</span>contact</button>
   </nav>
 </div>
 <div class="hint" id="hint">drag to look around · click things to explore</div>
@@ -1073,7 +1089,7 @@ const sections = {
         <span class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0"/><path d="M18.5 2.5v3M17 4h3"/></svg></span>
         <span class="ct"><b>Team Standup Anywhere</b><small>Async daily standups for remote teams · Java</small></span><span class="arr">↗</span></a>
     </div>
-    <p style="font-size:12px;color:var(--muted);margin-top:14px">3D models by Kenney, Quaternius, CreativeTrio (CC0), Zsky, elkiotbear and Poly by Google (CC-BY 3.0). <a href="models/CREDITS.md" target="_blank" rel="noopener">Full credits</a></p>` },
+    <p style="margin-top:18px;text-align:right"><a href="models/CREDITS.md" target="_blank" rel="noopener" style="font-size:11px;color:var(--muted);opacity:.7">3D model credits</a></p>` },
   contact: { title: 'Contact', html: `
     <p>Say hi. I read everything.</p>
     <div class="contacts">
@@ -1343,50 +1359,11 @@ for (let i = 0; i < 3; i++) {
   s.position.set(2.55, DESK_Y + 0.4, -4.45); s.userData.o = i / 3; scene.add(s); steam.push(s);
 }
 
-// ---------------- Bookshelf (decor) ----------------
-const shelf = new THREE.Group();
-shelf.position.set(-4.6, 0, -1.4); scene.add(shelf);
-const wood = '#6b4a33';
-const shelfOld = new THREE.Group(); shelf.add(shelfOld);
-box(0.08, 3.6, 2.5, wood, -0.36, 1.8, 0, shelfOld);
-box(0.82, 3.6, 0.08, wood, 0, 1.8, -1.25, shelfOld);
-box(0.82, 3.6, 0.08, wood, 0, 1.8, 1.25, shelfOld);
-for (const sy of [0.06, 0.95, 1.85, 2.75, 3.6]) box(0.82, 0.08, 2.5, wood, 0, sy, 0, shelfOld);
-const bookCols = ['#e76f51', '#2a9d8f', '#e9c46a', '#264653', '#f4a261', '#8e7dbe', '#d62828', '#3a86ff', '#f1faee'];
-let books = null;
-// rows = [[shelf top y, room above it], ...]; zr = usable width along the shelf
-function fillBooks(rows, zr = 1.12, depth = 0.55) {
-  if (books) shelf.remove(books);
-  books = new THREE.Group(); shelf.add(books);
-  for (const [sy, room] of rows) {
-    let z = -zr;
-    while (z < zr - 0.08) {
-      const t = 0.1 + Math.random() * 0.1, h = Math.min(room * 0.88, 0.5 + Math.random() * 0.25) * (0.8 + Math.random() * 0.2);
-      if (Math.random() < 0.08) { z += 0.25; continue; }
-      if (z + t > zr) break;
-      box(depth, h, t, bookCols[(Math.random() * bookCols.length) | 0], 0.02, sy + h / 2, z + t / 2, books);
-      z += t + 0.01;
-    }
-  }
-}
-fillBooks([[0.1, 0.85], [0.99, 0.86], [1.89, 0.86], [2.79, 0.81]]);
-model('bookcaseOpen', { parent: shelf, size: [2.5, 3.7, 0.82], rotY: Math.PI / 2, old: shelfOld, onload: piv => {
-  // find the model's real shelf surfaces by casting a ray straight down its middle
-  piv.updateMatrixWorld(true);
-  const o = shelf.localToWorld(new THREE.Vector3(0.05, 5, 0.3));
-  const hits = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(piv, true)
-    .filter(h => h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.9)
-    .map(h => shelf.worldToLocal(h.point.clone()).y).sort((a, b) => a - b)
-    .filter((y, i, a) => i === 0 || y - a[i - 1] > 0.05);
-  const rows = []; for (let i = 0; i < hits.length - 1; i++) { const gap = hits[i + 1] - hits[i]; if (gap > 0.35) rows.push([hits[i], gap - 0.08]); }
-  if (rows.length) fillBooks(rows, 1.0, 0.5);
-} });
-
 // Globe → travel
 const globe = interactive(new THREE.Group(), 'travel', '🌍 Places I\'ve been');
-globe.position.set(-4.55, 3.64, -1.4); scene.add(globe);
+globe.position.set(-3.9, 0, -1.4); globe.scale.setScalar(3); scene.add(globe); // big floor globe where the bookshelf was
 cyl(0.22, 0.28, 0.06, '#3a2a20', 0, 0.03, 0, globe);
-cyl(0.03, 0.03, 0.22, '#b08d57', 0, 0.14, 0, globe, { metalness: 0.6, roughness: 0.3 });
+cyl(0.03, 0.03, 0.4, '#b08d57', 0, 0.26, 0, globe, { metalness: 0.6, roughness: 0.3 });
 const globeTex = canvasTex(512, 256, (g, w, h) => {
   g.fillStyle = '#2f7fc1'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#7cc47f';
@@ -1395,9 +1372,9 @@ const globeTex = canvasTex(512, 256, (g, w, h) => {
     .forEach(([x,y,rx,ry]) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0.3, 0, 7); g.fill(); });
   g.fillStyle = '#eef6ff'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 14, w, 14);
 });
-const globeBall = add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), new THREE.MeshStandardMaterial({ map: globeTex, roughness: 0.5 })), 0, 0.6, 0, globe);
+const globeBall = add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), new THREE.MeshStandardMaterial({ map: globeTex, roughness: 0.5 })), 0, 0.82, 0, globe);
 globeBall.rotation.z = 0.4;
-const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 8, 40, Math.PI), mat('#b08d57', { metalness: 0.6, roughness: 0.3 })), 0, 0.6, 0, globe);
+const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 8, 40, Math.PI), mat('#b08d57', { metalness: 0.6, roughness: 0.3 })), 0, 0.82, 0, globe);
 ring.rotation.set(0, Math.PI / 2, 0.4 + Math.PI / 2);
 
 // ---------------- Poster → where I've lived ----------------
@@ -1624,7 +1601,7 @@ const focus = {
   gaming:   { pos: new THREE.Vector3(1.0, 2.8, -1.7), target: new THREE.Vector3(0.7, 2.3, -4.5) },
   projects: { pos: new THREE.Vector3(2.8, 3.4, -2.5), target: new THREE.Vector3(2.9, 3.55, -5.0) },
   contact:  { pos: new THREE.Vector3(2.3, 3.0, -2.4), target: new THREE.Vector3(2.05, 1.6, -3.85) },
-  travel:   { pos: new THREE.Vector3(-2.5, 4.3, -0.9), target: new THREE.Vector3(-4.55, 4.2, -1.4) },
+  travel:   { pos: new THREE.Vector3(-0.4, 3.0, -0.7), target: new THREE.Vector3(-3.9, 2.4, -1.4) },
   health:   { pos: new THREE.Vector3(4.4, 3.4, 1.6), target: new THREE.Vector3(8.1, 1.4, -2.5) },
   sleep:    { pos: new THREE.Vector3(1.2, 4.2, 2.2), target: new THREE.Vector3(4.6, 0.8, 6.9) },
   lifting:  { pos: new THREE.Vector3(2.8, 3.9, 2.2), target: new THREE.Vector3(-2.0, 1.3, 5.6) },
@@ -1644,6 +1621,7 @@ function openSection(id) {
   panelBody.innerHTML = `<h2>${s.title}</h2>${s.html}`;
   s.after?.();
   panel.classList.add('open');
+  document.querySelectorAll('nav [data-open]').forEach(b => { b.classList.toggle('on', b.dataset.open === id); if (b.dataset.open === id) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
   const f = focus[id], k = innerWidth > 640 ? 1 : 1.25;
   const p = f.target.clone().add(f.pos.clone().sub(f.target).multiplyScalar(k));
   p.x = THREE.MathUtils.clamp(p.x, -4.8, 8.8); p.z = THREE.MathUtils.clamp(p.z, -4.8, 8.8); // stay inside the walls
@@ -1653,6 +1631,7 @@ function openSection(id) {
 function closeSection() {
   if (!panelOpen) return;
   panel.classList.remove('open'); panelOpen = false;
+  document.querySelectorAll('nav .on').forEach(b => b.classList.remove('on'));
   flyTo(HOME.pos, lookBack || HOME.target, 1.2, () => (controls.enabled = true));
 }
 document.getElementById('close').onclick = closeSection;
