@@ -1392,13 +1392,73 @@ posterArt.rotation.y = Math.PI / 2; posterArt.position.x = 0.045; poster.add(pos
 // ---------------- Window → day / night ----------------
 const win = interactive(new THREE.Group(), 'window', '🌗 Day / night');
 win.position.set(-2.4, 3.5, -5.08); scene.add(win);
-const skyMat = new THREE.MeshBasicMaterial({ color: '#9fd4ff', toneMapped: false });
+// The view outside: a painted landscape (sky, sun/moon, mountains, hills, a neighborhood, a fence) for day and night,
+// plus a cloud layer that drifts slowly across the glass.
+function paintView(g, w, h, night) {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sky = g.createLinearGradient(0, 0, 0, h * .7);
+  if (night) { sky.addColorStop(0, '#070b22'); sky.addColorStop(.6, '#16224f'); sky.addColorStop(1, '#3a3f74'); }
+  else { sky.addColorStop(0, '#3f93dd'); sky.addColorStop(.55, '#8cc6ef'); sky.addColorStop(1, '#e4f2fa'); }
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  if (night) for (let i = 0; i < 140; i++) { g.globalAlpha = .3 + rnd() * .7; g.fillStyle = '#fff'; g.beginPath(); g.arc(rnd() * w, rnd() * h * .62, rnd() * 1.6 + .4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  // sun or moon with a soft glow
+  const [ox, oy, orr] = night ? [w * .74, h * .2, 34] : [w * .24, h * .22, 44];
+  const glow = g.createRadialGradient(ox, oy, orr * .6, ox, oy, orr * 4.5);
+  glow.addColorStop(0, night ? 'rgba(220,228,255,.35)' : 'rgba(255,244,200,.75)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  g.fillStyle = night ? '#f3f1e4' : '#fff6cf'; g.beginPath(); g.arc(ox, oy, orr, 0, 7); g.fill();
+  if (night) { g.fillStyle = 'rgba(180,175,160,.35)'; [[-10, -8, 8], [12, 6, 6], [-4, 14, 5]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(ox + dx, oy + dy, r, 0, 7); g.fill(); }); }
+  // rolling ridges, back to front
+  const ridge = (base, amp, f, ph, col) => {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, h * base - Math.sin(x * f + ph) * amp - Math.sin(x * f * 2.7 + ph * 2) * amp * .35);
+    g.lineTo(w, h); g.fill();
+  };
+  ridge(.6, 46, .006, 1, night ? '#2a325e' : '#9db8cf');
+  ridge(.66, 30, .009, 4, night ? '#1d2549' : '#7ea98a');
+  ridge(.73, 22, .011, 2, night ? '#17203f' : '#5f9a5c');
+  // a little neighborhood on the hill
+  for (let i = 0; i < 9; i++) {
+    const hx = 30 + i * (w - 60) / 8 + (rnd() - .5) * 40, hy = h * .74 + (rnd() - .5) * 18, bw = 46 + rnd() * 30, bh = 30 + rnd() * 16;
+    const wall = night ? ['#2a2f4a', '#33395a', '#2c3350'] : ['#f2e6d0', '#e8d2b0', '#d9e2ea', '#f5d9c7'];
+    g.fillStyle = wall[i % wall.length]; g.fillRect(hx, hy - bh, bw, bh);
+    g.fillStyle = night ? '#141830' : ['#a5483d', '#6b4b3e', '#4d5b6e'][i % 3];
+    g.beginPath(); g.moveTo(hx - 6, hy - bh); g.lineTo(hx + bw / 2, hy - bh - 22 - rnd() * 8); g.lineTo(hx + bw + 6, hy - bh); g.fill();
+    for (let k = 0; k < 2; k++) { g.fillStyle = night ? (rnd() < .7 ? '#ffd27a' : '#3a4066') : '#8fb4cf'; g.fillRect(hx + 8 + k * (bw - 26), hy - bh + 9, 10, 10); }
+  }
+  // tree line
+  for (let x = -10; x < w + 20; x += 18 + rnd() * 16) {
+    const ty = h * .8 + (rnd() - .5) * 10, r = 16 + rnd() * 16;
+    g.fillStyle = night ? '#0f1830' : ['#3d7a43', '#4a8a4a', '#2f6a3c'][(rnd() * 3) | 0];
+    g.beginPath(); g.arc(x, ty - r, r, 0, 7); g.arc(x + r * .7, ty - r * .6, r * .8, 0, 7); g.fill();
+  }
+  // lawn and a picket fence in front
+  const lawn = g.createLinearGradient(0, h * .8, 0, h);
+  lawn.addColorStop(0, night ? '#14203a' : '#7cbf5e'); lawn.addColorStop(1, night ? '#0c1428' : '#5c9e45');
+  g.fillStyle = lawn; g.fillRect(0, h * .8, w, h * .2);
+  g.fillStyle = night ? '#3a4262' : '#fbf8f1';
+  g.fillRect(0, h * .9, w, 6); g.fillRect(0, h * .945, w, 6);
+  for (let x = 6; x < w; x += 26) { g.beginPath(); g.moveTo(x, h); g.lineTo(x, h * .87); g.lineTo(x + 6, h * .855); g.lineTo(x + 12, h * .87); g.lineTo(x + 12, h); g.fill(); }
+}
+const viewDay = canvasTex(1024, 884, (g, w, h) => paintView(g, w, h, false));
+const viewNight = canvasTex(1024, 884, (g, w, h) => paintView(g, w, h, true));
+const skyMat = new THREE.MeshBasicMaterial({ map: viewDay, toneMapped: false });
 add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), skyMat), 0, 0, 0, win).castShadow = false;
-const orbMat = new THREE.MeshBasicMaterial({ color: '#ffe680', toneMapped: false });
-const orb = add(new THREE.Mesh(new THREE.CircleGeometry(0.24, 32), orbMat), -0.5, 0.42, 0.01, win); orb.castShadow = false;
-const stars = new THREE.Group(); win.add(stars);
-for (let i = 0; i < 18; i++) add(new THREE.Mesh(new THREE.CircleGeometry(0.018, 6), new THREE.MeshBasicMaterial({ color: '#fff' })),
-  (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.7, 0.01, stars).castShadow = false;
+const cloudTex = canvasTex(1024, 512, (g, w, h) => {
+  g.clearRect(0, 0, w, h); let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let c = 0; c < 5; c++) {
+    const cx = c * w / 5 + rnd() * 80, cy = 70 + rnd() * 150, sc = .7 + rnd() * .6;
+    for (let k = 0; k < 7; k++) {
+      const x = cx + (k - 3) * 26 * sc, y = cy + Math.abs(k - 3) * 6 * sc - (k % 2) * 10 * sc, r = (34 - Math.abs(k - 3) * 5) * sc;
+      const gr = g.createRadialGradient(x, y, r * .3, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+  }
+});
+cloudTex.wrapS = THREE.RepeatWrapping;
+const cloudMat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, toneMapped: false });
+add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), cloudMat), 0, 0.4, 0.005, win).castShadow = false;
 const frame = '#f7f4ef';
 box(2.4, 0.14, 0.2, frame, 0, 1.0, 0.08, win); box(2.4, 0.14, 0.2, frame, 0, -1.0, 0.08, win);
 box(0.14, 2.1, 0.2, frame, -1.15, 0, 0.08, win); box(0.14, 2.1, 0.2, frame, 1.15, 0, 0.08, win);
@@ -1410,22 +1470,10 @@ cyl(0.16, 0.12, 0.26, '#c8694a', -0.7, -0.9, 0.2, sillOld);
 for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat('#3f8f4e')), -0.7 + (Math.random() - .5) * .18, -0.68 + i * 0.06, 0.2, sillOld);
 model('plantSmall2', { parent: win, at: [-0.7, -1.03, 0.2], height: 0.6, old: sillOld });
 
-// ---------------- Wall clock (real time) ----------------
-const clockTex = canvasTex(256, 256, (g, w) => {
-  const c = w / 2, now = new Date();
-  g.clearRect(0, 0, w, w); g.fillStyle = '#fffaf2'; g.beginPath(); g.arc(c, c, c - 4, 0, 7); g.fill();
-  g.lineWidth = 10; g.strokeStyle = '#2b2b2b'; g.stroke();
-  g.fillStyle = '#2b2b2b'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.fillRect(c + Math.sin(a) * 95 - 3, c - Math.cos(a) * 95 - 3, 6, 6); }
-  const hand = (a, len, wd, col) => { g.strokeStyle = col; g.lineWidth = wd; g.lineCap = 'round'; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(a) * len, c - Math.cos(a) * len); g.stroke(); };
-  const s = now.getSeconds(), m = now.getMinutes() + s / 60, hr = (now.getHours() % 12) + m / 60;
-  hand(hr / 12 * Math.PI * 2, 55, 9, '#2b2b2b'); hand(m / 60 * Math.PI * 2, 80, 6, '#2b2b2b'); hand(s / 60 * Math.PI * 2, 88, 2.5, '#e63946');
-});
-add(new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), new THREE.MeshStandardMaterial({ map: clockTex, transparent: true, roughness: 0.5 })), 1, 4.15, -5.08);
-setInterval(() => clockTex.userData.redraw(), 1000);
 
 // ---------------- Floor lamp → toggle ----------------
 const lamp = interactive(new THREE.Group(), 'lamp', '💡 Lamp');
-lamp.position.set(3.9, 0, -4.2); scene.add(lamp);
+lamp.position.set(4.5, 0, -4.0); scene.add(lamp);   // a little off the desk, toward the treadmill
 cyl(0.35, 0.4, 0.08, '#222', 0, 0.04, 0, lamp);
 cyl(0.035, 0.035, 3.0, '#222', 0, 1.55, 0, lamp);
 const shadeMat = mat('#f6e7c8', { emissive: '#ffcf7a', emissiveIntensity: 0, side: THREE.DoubleSide });
@@ -1575,14 +1623,11 @@ function setDay(day) {
   sun.intensity = day ? 1.5 : 0.2;
   windowSun.intensity = day ? 4 : 0.6; windowSun.color.set(day ? '#fff1dc' : '#8fa8ff');
   sun.color.set(day ? '#fff1dc' : '#8fa8ff');
-  skyMat.color.set(day ? '#9fd4ff' : '#16204a');
-  orbMat.color.set(day ? '#ffe680' : '#f1f1ff');
-  orb.scale.setScalar(day ? 1 : 0.7);
-  stars.visible = !day;
+  skyMat.map = day ? viewDay : viewNight; skyMat.needsUpdate = true;
+  cloudMat.color.set(day ? '#ffffff' : '#5a6290'); cloudMat.opacity = day ? 0.95 : 0.45;
   setLamp(day ? lampOn : true);
 }
-const hour = new Date().getHours();
-setDay(hour >= 7 && hour < 19);
+setDay(true); // always open in daytime; the window toggles night
 
 // ---------------- UI wiring ----------------
 const tip = document.getElementById('tip'), toastEl = document.getElementById('toast');
@@ -1675,6 +1720,7 @@ controls.enabled = true; controls.update();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const mx of mixers) mx.update(dt);
+  cloudTex.offset.x += dt * 0.004;   // clouds drift past the window
 
   if (fly) {
     fly.t += dt / fly.dur; const k = ease(Math.min(fly.t, 1));
