@@ -1573,16 +1573,6 @@ const gymTex = canvasTex(520, 300, (g, w, h) => {
 });
 add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.4), new THREE.MeshStandardMaterial({ map: gymTex, roughness: .7 })), 0, 0, 0.035, gymBoard);
 
-// ---------------- Plant ----------------
-const plantOld = new THREE.Group(); scene.add(plantOld);
-cyl(0.42, 0.32, 0.75, '#d9d2c5', -4.2, 0.38, -4.3, plantOld);
-model('pottedPlant', { at: [-4.2, 0, -4.3], height: 2.6, rotY: 0.6, old: plantOld });
-for (let i = 0; i < 9; i++) {
-  const leaf = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(i % 2 ? '#2f7d4a' : '#3f9a5b')),
-    -4.2 + Math.cos(i * 1.7) * 0.35, 1.0 + i * 0.14, -4.3 + Math.sin(i * 1.7) * 0.35, plantOld);
-  leaf.scale.set(1, 1.6, 0.5); leaf.rotation.set(Math.random(), i * 1.7, Math.random() * 0.6);
-}
-
 // ---------------- Cat → pet ----------------
 const cat = interactive(new THREE.Group(), 'cat', '🐈 Pet the cat');
 cat.position.set(0.1, 0.05, 0.3); cat.rotation.y = -0.6; scene.add(cat);
