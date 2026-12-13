@@ -1235,16 +1235,6 @@ noShadow(box(0.12, 4.3, 2.2, '#f7f2ea', 0, 2.15, 0, door));
 noShadow(box(0.1, 4.05, 1.85, '#8a5a3b', -0.04, 2.05, 0, door));
 for (const y of [1.2, 2.9]) noShadow(box(0.05, 1.2, 1.4, '#7a4e33', -0.1, y, 0, door));
 add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), mat('#d4af37', { metalness: .8, roughness: .3 })), -0.16, 2.0, -0.7, door);
-// Framed print on the front wall
-const print = new THREE.Group(); print.position.set(-0.6, 3.4, R1 - 0.02); print.rotation.y = Math.PI; scene.add(print);
-noShadow(box(2.6, 1.6, 0.06, '#1c1c1c', 0, 0, 0, print));
-const printTex = canvasTex(520, 320, (g, w, h) => {
-  const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#f6c28b'); grd.addColorStop(1, '#e76f51'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(w * .7, h * .42, 46, 0, 7); g.fill();
-  [['#3d405b', .62], ['#2a2d45', .78]].forEach(([c, y]) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h);
-    for (let x = 0; x <= w; x += 20) g.lineTo(x, h * y - Math.sin(x * .02 + y * 9) * 26 - Math.sin(x * .007) * 30); g.lineTo(w, h); g.fill(); });
-});
-add(new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.45), new THREE.MeshStandardMaterial({ map: printTex, roughness: .7 })), 0, 0, 0.035, print);
 // Ceiling light
 const ceilLampMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4dd', emissiveIntensity: .6 });
 add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 32), ceilLampMat), RC, 6.42, RC);
