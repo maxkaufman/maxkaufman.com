@@ -6,7 +6,7 @@ Every 3D object in the room is a real model loaded from this folder.
 |---|---|---|---|---|
 | desk, chairDesk, bookcaseOpen, pottedPlant, plantSmall2, lampRoundFloor, loungeSofa, sideTable, computerKeyboard, computerMouse, speakerSmall | Furniture Kit 2.0 | Kenney | CC0 | https://kenney.nl/assets/furniture-kit |
 | mug | Cup | Kenney | CC0 | https://poly.pizza/m/aSF8ANEIsX |
-| cat | Cat | Quaternius | CC0 | https://poly.pizza/m/2f54vbV0In |
+| cat | Cat | elkiotbear | CC-BY 3.0 | https://poly.pizza/m/ovFy5UldDq |
 | phone | Phone | Quaternius | CC0 | https://poly.pizza/m/k2kgBepoMU |
 | waterBottle | Water Bottle | Quaternius | CC0 | https://poly.pizza/m/KpxDpidn1Z |
 | treadmill | Treadmill | CreativeTrio | CC0 | https://poly.pizza/m/9hYy4Zmk67 |
