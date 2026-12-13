@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Max Kaufman</title>
 <meta name="description" content="Max Kaufman — come hang out in my room.">
 <style>
@@ -10,6 +10,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #0b0b14;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); }
+  html, body { touch-action: pan-x pan-y; overscroll-behavior: none; } /* no page pinch-zoom; panels still scroll */
   canvas { display: block; touch-action: none; }
   .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
     align-items: center; padding: 24px 30px; pointer-events: none; }
@@ -1123,6 +1124,30 @@ renderer.domElement.addEventListener('wheel', e => {
   if (panelOpen) return; e.preventDefault();
   baseFov = THREE.MathUtils.clamp(baseFov + e.deltaY * 0.04, 35, 85); fitHome();
 }, { passive: false });
+// Phones: pinch on the room zooms the lens like the wheel does; it never zooms the page.
+const pinchPts = new Map(); let pinchD = 0, pinchFov = 0, pinched = false;
+const pinchDist = () => { const [a, b] = [...pinchPts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  pinchPts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinchPts.size === 2) { pinchD = pinchDist(); pinchFov = baseFov; pinched = true; controls.enableRotate = false; }
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!pinchPts.has(e.pointerId)) return;
+  pinchPts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinchPts.size === 2 && pinchD > 0 && !panelOpen) {
+    baseFov = THREE.MathUtils.clamp(pinchFov * pinchD / pinchDist(), 35, 85); fitHome();
+  }
+});
+const pinchEnd = e => {
+  pinchPts.delete(e.pointerId);
+  if (pinchPts.size < 2) pinchD = 0;
+  if (pinchPts.size === 0) { controls.enableRotate = true; setTimeout(() => (pinched = false), 0); }
+};
+for (const t of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(t, pinchEnd);
+// iOS Safari ignores user-scalable=no, so block its page-zoom gestures directly.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.target.closest('#globe')) e.preventDefault(); }, { passive: false });
 controls.enabled = false;
 
 // ---------------- Helpers ----------------
@@ -1654,6 +1679,7 @@ el.addEventListener('pointermove', e => {
 el.addEventListener('pointerleave', () => ndc.set(9, 9));
 el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 el.addEventListener('pointerup', e => {
+  if (pinched) return (down = null);   // end of a pinch is not a click
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return (down = null);
   down = null;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
