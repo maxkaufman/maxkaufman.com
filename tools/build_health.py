@@ -22,7 +22,7 @@ SPORT = {
     'Virtual Ride': 'Ride', 'Mountain Bike Ride': 'Ride', 'E-Bike Ride': 'Ride',
     'lap_swimming': 'Swim', 'open_water_swimming': 'Swim', 'Swim': 'Swim',
     'walking': 'Walk', 'hiking': 'Walk', 'Walk': 'Walk', 'Hike': 'Walk',
-    'soccer': 'Soccer', 'Soccer': 'Soccer',
+    'soccer': 'Soccer', 'Soccer': 'Soccer', 'Football (Soccer)': 'Soccer', 'Rowing': 'Other',
     'yoga': 'Yoga', 'Yoga': 'Yoga',
 }
 
@@ -61,13 +61,17 @@ def strava(folder):
 
 def merge(g, s):
     """Keep every Garmin activity; add Strava ones that don't match a Garmin one
-    (same sport, start within 14h to absorb UTC vs local, duration within 10%)."""
+    (same sport, start within 14h to absorb UTC vs local, distance within 3%, or time within 40% if no distance)."""
     gi = [(datetime.datetime.fromisoformat(a['start']), a) for a in g]
     kept = []
     for a in s:
         t = datetime.datetime.fromisoformat(a['start'])
-        dup = any(b['sport'] == a['sport'] and abs((bt - t).total_seconds()) < 14 * 3600
-                  and abs(b['s'] - a['s']) <= 0.1 * max(b['s'], a['s'], 1) for bt, b in gi)
+        # Strava's time is elapsed (pauses included), so match on distance when both have one
+        def same(b):
+            if b['m'] > 100 and a['m'] > 100:
+                return abs(b['m'] - a['m']) <= 0.03 * max(b['m'], a['m'])
+            return abs(b['s'] - a['s']) <= 0.4 * max(b['s'], a['s'], 1)
+        dup = any(b['sport'] == a['sport'] and abs((bt - t).total_seconds()) < 14 * 3600 and same(b) for bt, b in gi)
         if not dup:
             kept.append(a)
     return g + kept, len(s) - len(kept)
@@ -96,6 +100,14 @@ def main():
         best = max((r for r in rows if r[1] == sp), key=lambda r: r[2], default=None)
         if best and (n not in prs or best[2] > prs[n]['v']):
             prs[n] = {'v': best[2], 'kind': 'dist', 'date': best[0]}
+
+    # Races before the Garmin: a whole Strava run of the distance (elapsed time, so never flattering)
+    for n, lo, hi in (('Half marathon', 13.1, 13.6), ('Marathon', 26.2, 27.0)):
+        best = min((r for r in rows if r[1] == 'Run' and lo <= r[2] <= hi), key=lambda r: r[3], default=None)
+        if best and (n not in prs or best[3] * 60 < prs[n]['v']):
+            prs[n] = {'v': round(best[3] * 60), 'kind': 'time', 'date': best[0]}
+    order = ['5K', '10K', 'Half marathon', 'Marathon', 'Longest run', 'Longest ride']
+    prs = {k: prs[k] for k in order if k in prs}
 
     r = extra.get('race') or {}
     race = {k: r.get(f) for k, f in (('5K', 'time5K'), ('10K', 'time10K'), ('Half', 'timeHalfMarathon'), ('Marathon', 'timeMarathon')) if r.get(f)}
