@@ -107,7 +107,7 @@ def main():
         if best and (n not in prs or best[3] * 60 < prs[n]['v']):
             prs[n] = {'v': round(best[3] * 60), 'kind': 'time', 'date': best[0]}
     # Official race results, which the watch data can't give exactly (courses measure long)
-    RACES = {'1 mile': ('2024-06-10', 5 * 60 + 51), 'Half marathon': ('2024-10-20', 1 * 3600 + 48 * 60 + 50)}
+    RACES = {'1 mile': ('2024-06-10', 5 * 60 + 48), 'Half marathon': ('2024-10-20', 1 * 3600 + 48 * 60 + 50)}
     for n, (d, secs) in RACES.items():
         if n not in prs or secs < prs[n]['v']:
             prs[n] = {'v': secs, 'kind': 'time', 'date': d}
