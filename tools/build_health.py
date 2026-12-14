@@ -111,7 +111,7 @@ def main():
     for n, (d, secs) in RACES.items():
         if n not in prs or secs < prs[n]['v']:
             prs[n] = {'v': secs, 'kind': 'time', 'date': d}
-    order = ['1 mile', '5K', '10K', 'Half marathon', 'Marathon', 'Longest run', 'Longest ride']
+    order = ['1 mile', '5K', '10K', 'Half marathon', 'Marathon', 'Longest run']
     prs = {k: prs[k] for k in order if k in prs}
 
     r = extra.get('race') or {}
